@@ -93,6 +93,7 @@ use crate::settings::{
 };
 use crate::settings_view::mcp_servers_page::MCPServersSettingsPage;
 use crate::settings_view::{OpenTeamsSettingsModalArgs, SettingsSection, flags};
+use crate::tab::TabColor;
 use crate::terminal::available_shells::AvailableShell;
 use crate::terminal::general_settings::GeneralSettings;
 use crate::terminal::keys_settings::KeysSettings;
@@ -1641,7 +1642,7 @@ pub enum NewWorkspaceSource {
     TransferredTab {
         source_window_id: WindowId,
         /// Tab color from the source tab
-        tab_color: Option<AnsiColorIdentifier>,
+        tab_color: Option<TabColor>,
         /// Custom title from the source tab
         custom_title: Option<String>,
         /// Whether the left panel was open in the source tab

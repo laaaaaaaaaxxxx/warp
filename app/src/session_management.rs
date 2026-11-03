@@ -7,6 +7,7 @@ use warpui::{AppContext, Entity, EntityId, WindowId};
 
 use crate::context_chips::prompt_snapshot::PromptSnapshot;
 use crate::pane_group::{PaneGroup, PaneId};
+use crate::tab::TabColor;
 use crate::terminal::shared_session::SharedSessionStatus;
 use crate::workspace::{PaneViewLocator, Workspace};
 
@@ -242,5 +243,5 @@ pub struct TabNavigationData {
     /// 1-based left-to-right tab index for display disambiguation.
     pub tab_index: usize,
     /// The tab's color, if one has been set by the user.
-    pub color: Option<AnsiColorIdentifier>,
+    pub color: Option<TabColor>,
 }
