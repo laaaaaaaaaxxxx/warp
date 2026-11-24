@@ -2247,14 +2247,21 @@ impl AISettings {
         CompiledCommandsForCodingAgentToolbar::register(app);
 
         app.update_model(&Self::handle(app), |_me, ctx| {
-            ctx.subscribe_to_model(&FocusedTerminalInfo::handle(ctx), |_me, _, event, ctx| {
-                if matches!(event, FocusedTerminalInfoEvent::TerminalInfoUpdated) {
-                    // Pipe the event so that any view that listens for settings changes will be notified.
-                    ctx.emit(AISettingsChangedEvent::IsAnyAIEnabled {
-                        change_event_reason: ChangeEventReason::LocalChange,
-                    });
-                }
-            });
+            let mut was_disabled = false;
+            ctx.subscribe_to_model(
+                &FocusedTerminalInfo::handle(ctx),
+                move |me, _, event, ctx| {
+                    let is_disabled = me.is_ai_disabled_due_to_remote_session_org_policy(ctx);
+                    if matches!(event, FocusedTerminalInfoEvent::TerminalInfoUpdated)
+                        && std::mem::replace(&mut was_disabled, is_disabled) != is_disabled
+                    {
+                        // Pipe the event so that any view that listens for settings changes will be notified.
+                        ctx.emit(AISettingsChangedEvent::IsAnyAIEnabled {
+                            change_event_reason: ChangeEventReason::LocalChange,
+                        });
+                    }
+                },
+            );
         });
     }
 

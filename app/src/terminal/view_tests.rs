@@ -64,7 +64,9 @@ use crate::pane_group::{BackingView, TerminalPaneId};
 use crate::server::server_api::ai::SpawnAgentRequest;
 use crate::server::team_scope::RequestTeamScope;
 use crate::settings::import::model::ImportedConfigModel;
-use crate::settings::{AISettings, AppEditorSettings, RightClickBehavior, WarpPromptSeparator};
+use crate::settings::{
+    AISettings, AISettingsChangedEvent, AppEditorSettings, RightClickBehavior, WarpPromptSeparator,
+};
 use crate::tab::NewSessionMenuItem;
 use crate::terminal::alt_screen::should_intercept_mouse;
 use crate::terminal::block_list_element::{SnackbarPoint, SnackbarTranslationMode};
@@ -4586,6 +4588,93 @@ fn revoking_remote_session_ai_takes_effect_without_a_new_terminal_session() {
                 "revocation takes effect on the next read, with no new session or fresh publish"
             );
         });
+    })
+}
+
+/// Moving focus between terminals announces [`AISettingsChangedEvent::IsAnyAIEnabled`] only when
+/// the policy's answer differs from the one last announced.
+#[test]
+fn focus_change_announces_ai_availability_only_when_it_changes() {
+    App::test((), |mut app| async move {
+        initialize_app_for_terminal_view(&mut app);
+        let (window_a, terminal_a) = add_window_with_id_and_terminal(&mut app, None);
+        let (window_b, terminal_b) = add_window_with_id_and_terminal(&mut app, None);
+
+        let set_allowed = |app: &mut App, allowed: bool| {
+            UserWorkspaces::handle(app).update(app, |user_workspaces, ctx| {
+                user_workspaces.update_current_workspace(
+                    |workspace| {
+                        workspace
+                            .teams
+                            .first_mut()
+                            .expect("the fixture workspace has a team")
+                            .settings
+                            .ai_permissions
+                            .allow_ai_in_remote_sessions
+                            .value = allowed;
+                    },
+                    ctx,
+                );
+            });
+        };
+        UserWorkspaces::handle(&app).update(&mut app, |user_workspaces, ctx| {
+            user_workspaces.setup_test_workspace(ctx);
+        });
+        set_allowed(&mut app, false);
+        UserWorkspaces::handle(&app).update(&mut app, |user_workspaces, ctx| {
+            let team_uid = user_workspaces
+                .sole_team_uid()
+                .expect("the fixture workspace has exactly one team");
+            user_workspaces.set_team_for_window(window_a, team_uid, ctx);
+            user_workspaces.set_team_for_window(window_b, team_uid, ctx);
+        });
+
+        let (sender, receiver) = async_channel::unbounded();
+        app.update(|ctx| {
+            ctx.subscribe_to_model(
+                &AISettings::handle(ctx),
+                move |_, event: &AISettingsChangedEvent, _| {
+                    if matches!(event, AISettingsChangedEvent::IsAnyAIEnabled { .. }) {
+                        let _ = sender.try_send(());
+                    }
+                },
+            );
+        });
+        let announced = |app: &mut App, terminal: &ViewHandle<TerminalView>, remote: bool| {
+            while receiver.try_recv().is_ok() {}
+            let terminal = terminal.downgrade();
+            FocusedTerminalInfo::handle(app).update(app, |model, ctx| {
+                model.update(terminal, remote, false, ctx);
+            });
+            receiver.try_recv().is_ok()
+        };
+
+        assert!(!announced(&mut app, &terminal_a, false), "first local");
+        assert!(!announced(&mut app, &terminal_b, false), "local to local");
+        assert!(
+            announced(&mut app, &terminal_a, true),
+            "local to forbidden remote"
+        );
+        assert!(
+            !announced(&mut app, &terminal_b, true),
+            "forbidden remote to another"
+        );
+        assert!(
+            announced(&mut app, &terminal_a, false),
+            "forbidden remote to local"
+        );
+
+        set_allowed(&mut app, true);
+        assert!(
+            !announced(&mut app, &terminal_b, true),
+            "local to permitted remote"
+        );
+
+        set_allowed(&mut app, false);
+        assert!(
+            announced(&mut app, &terminal_a, true),
+            "remote after revocation"
+        );
     })
 }
 
