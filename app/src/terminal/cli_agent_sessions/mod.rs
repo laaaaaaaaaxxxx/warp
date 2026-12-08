@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use event::{CLIAgentEvent, CLIAgentEventSource, CLIAgentEventType};
+use warp_core::cli_agent_protocol::CLIAgentBackgroundShell;
 use warp_core::execution_mode::AppExecutionMode;
 use warpui::r#async::SpawnedFutureHandle;
 use warpui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
@@ -76,6 +77,8 @@ pub struct CLIAgentSessionContext {
     pub summary: Option<String>,
     pub query: Option<String>,
     pub response: Option<String>,
+    /// Shells the agent left running at its last stop; cleared when the next prompt starts.
+    pub background_shells: Vec<CLIAgentBackgroundShell>,
 }
 
 /// State of the rich input editor for composing a prompt to send to a CLI agent.
@@ -237,6 +240,7 @@ impl CLIAgentSession {
             CLIAgentEventType::PromptSubmit => {
                 self.session_context.query = event.payload.query.clone();
                 self.session_context.response = None;
+                self.session_context.background_shells.clear();
                 self.clear_permission_scoped_state();
                 CLIAgentSessionStatus::InProgress
             }
@@ -250,6 +254,7 @@ impl CLIAgentSession {
             CLIAgentEventType::Stop => {
                 self.session_context.query = event.payload.query.clone();
                 self.session_context.response = event.payload.response.clone();
+                self.session_context.background_shells = event.payload.background_shells.clone();
                 self.clear_permission_scoped_state();
                 // The agent will wake itself again once that work finishes, so this turn
                 // boundary is a pause rather than the end of the session.

@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use input_classifier::InputType;
+use warp_core::cli_agent_protocol::CLIAgentBackgroundShell;
 use warp_core::execution_mode::{AppExecutionMode, ExecutionMode};
 use warpui::r#async::Timer;
 use warpui::{App, EntityId};
@@ -878,6 +879,64 @@ fn stop_without_pending_background_work_succeeds() {
         session.apply_event(&event),
         Some(CLIAgentSessionStatus::Success)
     );
+}
+
+#[test]
+fn stop_with_background_shells_succeeds_and_keeps_them() {
+    let body = r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"session_cron_count":0,"background_shells":[{"description":"Start dev server","command":"npm run dev"},{"command":"sleep 60"}]}"#;
+    let event = parse_event(Some("warp://cli-agent"), body).unwrap();
+    let mut session = cli_agent_session(CLIAgentSessionStatus::InProgress, true);
+
+    assert_eq!(
+        session.apply_event(&event),
+        Some(CLIAgentSessionStatus::Success)
+    );
+    assert_eq!(
+        session.session_context.background_shells,
+        vec![
+            CLIAgentBackgroundShell {
+                description: Some("Start dev server".to_owned()),
+                command: Some("npm run dev".to_owned()),
+            },
+            CLIAgentBackgroundShell {
+                description: None,
+                command: Some("sleep 60".to_owned()),
+            },
+        ]
+    );
+}
+
+#[test]
+fn stop_from_plugin_without_background_shells_leaves_them_empty() {
+    let body = r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"session_cron_count":0}"#;
+    let event = parse_event(Some("warp://cli-agent"), body).unwrap();
+    let mut session = cli_agent_session(CLIAgentSessionStatus::InProgress, true);
+
+    session.apply_event(&event);
+
+    assert!(session.session_context.background_shells.is_empty());
+}
+
+#[test]
+fn prompt_submit_clears_background_shells() {
+    let stop = parse_event(
+        Some("warp://cli-agent"),
+        r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"background_shells":[{"description":"Start dev server","command":"npm run dev"}]}"#,
+    )
+    .unwrap();
+    let prompt_submit = parse_event(
+        Some("warp://cli-agent"),
+        r#"{"v":1,"agent":"claude","event":"prompt_submit","query":"<task-notification>"}"#,
+    )
+    .unwrap();
+    let mut session = cli_agent_session(CLIAgentSessionStatus::InProgress, true);
+    session.apply_event(&stop);
+
+    assert_eq!(
+        session.apply_event(&prompt_submit),
+        Some(CLIAgentSessionStatus::InProgress)
+    );
+    assert!(session.session_context.background_shells.is_empty());
 }
 
 // --- Ctrl-C pending-cancel state machine ---

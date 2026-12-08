@@ -1,7 +1,7 @@
 mod v1;
 
 use serde::Deserialize;
-use warp_core::cli_agent_protocol::CLI_AGENT_NOTIFICATION_SENTINEL;
+use warp_core::cli_agent_protocol::{CLI_AGENT_NOTIFICATION_SENTINEL, CLIAgentBackgroundShell};
 use warp_errors::report_error;
 
 use crate::terminal::CLIAgent;
@@ -52,6 +52,8 @@ pub struct CLIAgentEventPayload {
     /// wakes the agent again when any of them completes or fires, so a stop with pending work is
     /// a pause, not the end of the session. `None` when the plugin predates this field.
     pub pending_background_work_count: Option<u32>,
+    /// Shells the agent left running when a `Stop` fired.
+    pub background_shells: Vec<CLIAgentBackgroundShell>,
 }
 
 impl CLIAgentEventPayload {

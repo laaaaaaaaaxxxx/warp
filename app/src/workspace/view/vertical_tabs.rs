@@ -11,6 +11,7 @@ use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{Vector2F, vec2f};
 use settings::Setting as _;
+use warp_core::cli_agent_protocol::CLIAgentBackgroundShell;
 use warp_core::context_flag::ContextFlag;
 use warp_core::send_telemetry_from_app_ctx;
 use warp_core::telemetry::TelemetryEvent as _;
@@ -4718,6 +4719,47 @@ fn render_git_branch_text(
         .finish()
 }
 
+/// Puts the count of shells a CLI agent left running at the right end of a compact subtitle.
+fn render_with_background_shell_count(
+    subtitle: Box<dyn Element>,
+    background_shell_count: usize,
+    text_color: WarpThemeFill,
+    icon_color: WarpThemeFill,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    if background_shell_count == 0 {
+        return subtitle;
+    }
+    Flex::row()
+        .with_main_axis_size(MainAxisSize::Max)
+        .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+        .with_child(Shrinkable::new(1., subtitle).finish())
+        .with_child(
+            Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(2.)
+                .with_child(
+                    ConstrainedBox::new(UiIcon::Terminal.to_warpui_icon(icon_color).finish())
+                        .with_width(10.5)
+                        .with_height(10.5)
+                        .finish(),
+                )
+                .with_child(
+                    Text::new_inline(
+                        background_shell_count.to_string(),
+                        appearance.ui_font_family(),
+                        10.,
+                    )
+                    .with_style(Properties::default().weight(Weight::Medium))
+                    .with_color(text_color.into())
+                    .finish(),
+                )
+                .finish(),
+        )
+        .finish()
+}
+
 enum MetadataLeftContent {
     GitBranch(Option<String>),
     WorkingDirectory(String),
@@ -6753,6 +6795,63 @@ fn detail_sidecar_background(theme: &WarpTheme) -> ColorU {
         .into_solid()
 }
 
+/// Lists the shells a CLI agent left running: what each is for, then its command's first line.
+fn render_detail_background_shells(
+    shells: &[CLIAgentBackgroundShell],
+    text_colors: &DetailSidecarTextColors,
+    theme: &WarpTheme,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let mut list = Flex::column()
+        .with_cross_axis_alignment(CrossAxisAlignment::Start)
+        .with_spacing(DETAIL_SIDECAR_SECTION_GAP)
+        .with_child(
+            Text::new_inline(
+                format!("Background shells · {}", shells.len()),
+                appearance.ui_font_family(),
+                10.,
+            )
+            .with_color(text_colors.disabled.into())
+            .finish(),
+        );
+    for shell in shells {
+        let mut entry = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Start);
+        if let Some(description) = &shell.description {
+            entry.add_child(
+                Text::new_inline(description.clone(), appearance.ui_font_family(), 12.)
+                    .with_clip(ClipConfig::ellipsis())
+                    .with_color(text_colors.main.into())
+                    .finish(),
+            );
+        }
+        if let Some(command_line) = shell
+            .command
+            .as_deref()
+            .and_then(|command| command.lines().next())
+        {
+            entry.add_child(
+                Text::new_inline(
+                    command_line.to_owned(),
+                    appearance.monospace_font_family(),
+                    10.,
+                )
+                .with_clip(ClipConfig::ellipsis())
+                .with_color(text_colors.sub.into())
+                .finish(),
+            );
+        }
+        list.add_child(entry.finish());
+    }
+    Container::new(list.finish())
+        .with_padding(Padding::uniform(0.).with_top(6.))
+        .with_border(
+            Border::new(1.)
+                .with_sides(true, false, false, false)
+                .with_border_fill(detail_sidecar_border_fill(theme)),
+        )
+        .finish()
+}
+
 fn detail_sidecar_border_fill(theme: &WarpTheme) -> ThemeFill {
     theme
         .background()
@@ -6977,6 +7076,16 @@ fn render_terminal_detail_section(
         text_colors.sub,
         appearance,
     ));
+    if let Some(session) =
+        cli_agent_session.filter(|session| !session.session_context.background_shells.is_empty())
+    {
+        section.add_child(render_detail_background_shells(
+            &session.session_context.background_shells,
+            &text_colors,
+            theme,
+            appearance,
+        ));
+    }
 
     let mut metadata_row = Flex::row()
         .with_main_axis_size(MainAxisSize::Max)
@@ -7425,6 +7534,10 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                 app,
             );
 
+            let background_shell_count = CLIAgentSessionsModel::as_ref(app)
+                .session(terminal_view.id())
+                .map_or(0, |session| session.session_context.background_shells.len());
+
             // Subtitle based on "Additional metadata"
             let subtitle: Option<Box<dyn Element>> = match compact_subtitle {
                 VerticalTabsCompactSubtitle::Branch => compact_branch_subtitle_display(
@@ -7432,14 +7545,21 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                     working_directory.as_deref(),
                 )
                 .map(|(text, show_branch_icon)| {
-                    if show_branch_icon {
+                    let branch = if show_branch_icon {
                         render_git_branch_text(&text, sub_text_color, 10., appearance)
                     } else {
                         Text::new_inline(text, font_family, 10.)
                             .with_clip(ClipConfig::start())
                             .with_color(sub_text_color.into())
                             .finish()
-                    }
+                    };
+                    render_with_background_shell_count(
+                        branch,
+                        background_shell_count,
+                        sub_text_color,
+                        theme.disabled_text_color(theme.background()),
+                        appearance,
+                    )
                 }),
                 VerticalTabsCompactSubtitle::WorkingDirectory => working_directory.map(|wd| {
                     Text::new_inline(wd, font_family, 10.)

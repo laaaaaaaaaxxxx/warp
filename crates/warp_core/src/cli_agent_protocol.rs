@@ -35,6 +35,17 @@ pub struct CLIAgentNotification {
     pub background_task_count: Option<u32>,
     /// Session-scoped scheduled wakeups (cron, loop) pending when the agent stopped.
     pub session_cron_count: Option<u32>,
+    /// Shells the agent started in the background and left running when it stopped.
+    pub background_shells: Option<Vec<CLIAgentBackgroundShell>>,
+}
+
+/// A shell the agent started in the background (Bash `run_in_background`, Monitor).
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CLIAgentBackgroundShell {
+    /// What the agent wrote the shell is for; agents that give none leave it out.
+    pub description: Option<String>,
+    pub command: Option<String>,
 }
 
 impl CLIAgentNotification {
@@ -56,6 +67,7 @@ impl CLIAgentNotification {
             error_type: None,
             background_task_count: None,
             session_cron_count: None,
+            background_shells: None,
         }
     }
 }
