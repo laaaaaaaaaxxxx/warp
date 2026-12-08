@@ -56,7 +56,6 @@ use persistence::model::{
     WorkspaceMetadata as WorkspaceMetadataModel,
 };
 use uuid::Uuid;
-use warp_core::ui::theme::AnsiColorIdentifier;
 use warp_core::{safe_info, send_telemetry_from_app_ctx};
 use warp_errors::{report_error, report_if_error};
 use warp_features::FeatureFlag;

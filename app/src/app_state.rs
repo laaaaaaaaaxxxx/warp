@@ -6,7 +6,6 @@ use ai_types::{AIConversationId, AmbientAgentTaskId};
 use cloud_objects::ids::{ServerId, SyncId};
 use pathfinder_geometry::rect::RectF;
 use serde::{Deserialize, Serialize};
-use warp_core::ui::theme::AnsiColorIdentifier;
 use warp_terminal::shell::ShellLaunchData;
 use warpui::platform::FullscreenState;
 use warpui::{AppContext, SingletonEntity as _};

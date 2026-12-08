@@ -92,7 +92,7 @@ use warp_core::ui::appearance::Appearance;
 use warp_core::ui::color::coloru_with_opacity;
 use warp_core::ui::theme::color::internal_colors;
 use warp_core::ui::theme::phenomenon::PhenomenonStyle;
-use warp_core::ui::theme::{AnsiColorIdentifier, AnsiColors, Fill};
+use warp_core::ui::theme::{AnsiColors, Fill};
 use warp_core::ui::{Icon, icons};
 use warp_core::user_preferences::GetUserPreferences as _;
 use warp_editor::editor::NavigationKey;

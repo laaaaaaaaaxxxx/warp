@@ -17,7 +17,7 @@ use serde_json::json;
 #[cfg(feature = "local_fs")]
 use settings::Setting;
 #[cfg(feature = "local_fs")]
-use warp_core::HostId;
+use warp_util::host_id::HostId;
 #[cfg(feature = "local_fs")]
 use warp_util::local_or_remote_path::LocalOrRemotePath;
 use warp_util::path::LineAndColumnArg;

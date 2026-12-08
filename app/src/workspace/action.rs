@@ -8,7 +8,6 @@ use cloud_objects::drive::CloudObjectTypeAndId;
 use cloud_objects::ids::{ServerId, SyncId};
 use session_sharing_protocol::common::SessionId;
 use ui_components::lightbox;
-use warp_core::ui::theme::AnsiColorIdentifier;
 use warp_util::path::LineAndColumnArg;
 use warpui::accessibility::AccessibilityVerbosity;
 use warpui::geometry::rect::RectF;

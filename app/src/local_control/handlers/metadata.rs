@@ -22,12 +22,12 @@ use crate::drive::settings::WarpDriveSettings;
 use crate::local_control::LocalControlBridge;
 use crate::local_control::resolver::{reject_target_families, require_active_window_id_for_action};
 use crate::pane_group::{PaneGroup, PaneId};
-use crate::remote_server::manager::RemoteServerManager;
 use crate::settings::{AISettings, CodeSettings};
 use crate::tab::SelectedTabColor;
 use crate::terminal::cli_agent_sessions::{CLIAgentSessionStatus, CLIAgentSessionsModel};
 use crate::workspace::Workspace;
 use crate::workspace::tab_settings::TabSettings;
+use ::remote_server::manager::RemoteServerManager;
 
 #[derive(Serialize)]
 struct InstanceResponse<'a> {

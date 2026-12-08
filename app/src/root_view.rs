@@ -25,7 +25,7 @@ use warp_core::context_flag::ContextFlag;
 use warp_core::interval_timer::IntervalTimer;
 use warp_core::ui::appearance::Appearance;
 use warp_core::ui::color::blend::Blend;
-use warp_core::ui::theme::{AnsiColorIdentifier, Fill};
+use warp_core::ui::theme::Fill;
 use warp_core::user_preferences::GetUserPreferences as _;
 use warp_core::{safe_error, send_telemetry_from_app_ctx, send_telemetry_from_ctx};
 use warp_errors::{report_error, report_if_error};

@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
 use chrono::NaiveDateTime;
-use warp_core::ui::theme::AnsiColorIdentifier;
 use warp_terminal::model::blockgrid::BlockGrid;
 use warpui::{AppContext, Entity, EntityId, WindowId};
 
