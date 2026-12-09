@@ -27,10 +27,10 @@ fn main() -> Result<()> {
     // SshRemoteServer is normally release-bundle-only. Enabling all release flags here would also
     // enable Autoupdate, which can overwrite self-builds.
     state = state.with_additional_features(&[
-        warp_core::features::FeatureFlag::WarpControlCli,
-        warp_core::features::FeatureFlag::SshRemoteServer,
+        warp_features::FeatureFlag::WarpControlCli,
+        warp_features::FeatureFlag::SshRemoteServer,
         // Language servers leave file watching to Warp; this forwards disk changes to them.
-        warp_core::features::FeatureFlag::LSPAsATool,
+        warp_features::FeatureFlag::LSPAsATool,
     ]);
     ChannelState::set(state);
 
