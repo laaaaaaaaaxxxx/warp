@@ -52,8 +52,8 @@ pub struct CLIAgentEventPayload {
     /// wakes the agent again when any of them completes or fires, so a stop with pending work is
     /// a pause, not the end of the session. `None` when the plugin predates this field.
     pub pending_background_work_count: Option<u32>,
-    /// Shells the agent left running when a `Stop` fired.
-    pub background_shells: Vec<CLIAgentBackgroundShell>,
+    /// The agent's running background shells. `None` when this event does not report them.
+    pub background_shells: Option<Vec<CLIAgentBackgroundShell>>,
 }
 
 impl CLIAgentEventPayload {

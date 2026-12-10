@@ -35,7 +35,8 @@ pub struct CLIAgentNotification {
     pub background_task_count: Option<u32>,
     /// Session-scoped scheduled wakeups (cron, loop) pending when the agent stopped.
     pub session_cron_count: Option<u32>,
-    /// Shells the agent started in the background and left running when it stopped.
+    /// Every shell the agent has running in the background. Any event may carry the list, and it
+    /// replaces the previous one; omit it to leave the previous list as is.
     pub background_shells: Option<Vec<CLIAgentBackgroundShell>>,
 }
 

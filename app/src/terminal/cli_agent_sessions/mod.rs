@@ -77,7 +77,7 @@ pub struct CLIAgentSessionContext {
     pub summary: Option<String>,
     pub query: Option<String>,
     pub response: Option<String>,
-    /// Shells the agent left running at its last stop; cleared when the next prompt starts.
+    /// The background shells the agent last reported. Only the agent's reports change this list.
     pub background_shells: Vec<CLIAgentBackgroundShell>,
 }
 
@@ -240,7 +240,6 @@ impl CLIAgentSession {
             CLIAgentEventType::PromptSubmit => {
                 self.session_context.query = event.payload.query.clone();
                 self.session_context.response = None;
-                self.session_context.background_shells.clear();
                 self.clear_permission_scoped_state();
                 CLIAgentSessionStatus::InProgress
             }
@@ -254,7 +253,6 @@ impl CLIAgentSession {
             CLIAgentEventType::Stop => {
                 self.session_context.query = event.payload.query.clone();
                 self.session_context.response = event.payload.response.clone();
-                self.session_context.background_shells = event.payload.background_shells.clone();
                 self.clear_permission_scoped_state();
                 // The agent will wake itself again once that work finishes, so this turn
                 // boundary is a pause rather than the end of the session.
@@ -557,6 +555,9 @@ impl CLIAgentSessionsModel {
         if event.source == CLIAgentEventSource::RichPlugin {
             session.received_rich_notification = true;
         }
+        if let Some(background_shells) = &event.payload.background_shells {
+            session.session_context.background_shells = background_shells.clone();
+        }
 
         let event_type = &event.event;
         // Interactive clients keep ignoring this event: only an unattended run has no one to
@@ -579,12 +580,14 @@ impl CLIAgentSessionsModel {
             });
         }
 
-        if matches!(
-            event_type,
-            CLIAgentEventType::SessionStart
-                | CLIAgentEventType::PromptSubmit
-                | CLIAgentEventType::ToolComplete
-        ) {
+        if event.payload.background_shells.is_some()
+            || matches!(
+                event_type,
+                CLIAgentEventType::SessionStart
+                    | CLIAgentEventType::PromptSubmit
+                    | CLIAgentEventType::ToolComplete
+            )
+        {
             ctx.emit(CLIAgentSessionsModelEvent::SessionUpdated {
                 terminal_view_id,
                 agent: session.agent,

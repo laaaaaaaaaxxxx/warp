@@ -1,3 +1,5 @@
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use input_classifier::InputType;
@@ -12,6 +14,7 @@ use super::event::{
 use super::{
     BlockedSource, CLIAgentInputEntrypoint, CLIAgentInputState, CLIAgentSession,
     CLIAgentSessionContext, CLIAgentSessionStatus, CLIAgentSessionsModel,
+    CLIAgentSessionsModelEvent,
 };
 use crate::ai::blocklist::InputConfig;
 use crate::terminal::CLIAgent;
@@ -881,62 +884,122 @@ fn stop_without_pending_background_work_succeeds() {
     );
 }
 
-#[test]
-fn stop_with_background_shells_succeeds_and_keeps_them() {
-    let body = r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"session_cron_count":0,"background_shells":[{"description":"Start dev server","command":"npm run dev"},{"command":"sleep 60"}]}"#;
-    let event = parse_event(Some("warp://cli-agent"), body).unwrap();
-    let mut session = cli_agent_session(CLIAgentSessionStatus::InProgress, true);
+/// Sends each event body to one session in order, then returns the session's status, its
+/// background shells, and how many `SessionUpdated` events the last body emitted.
+fn background_shells_after(
+    app: &mut App,
+    bodies: &[&str],
+) -> (CLIAgentSessionStatus, Vec<CLIAgentBackgroundShell>, usize) {
+    let model = app.add_singleton_model(|_| CLIAgentSessionsModel::new());
+    let view_id = EntityId::new();
+    let updates = Rc::new(Cell::new(0));
+    let counter = updates.clone();
+    app.update(|ctx| {
+        ctx.subscribe_to_model(&model, move |_, event, _| {
+            if matches!(event, CLIAgentSessionsModelEvent::SessionUpdated { .. }) {
+                counter.set(counter.get() + 1);
+            }
+        });
+    });
+    model.update(app, |m, ctx| {
+        m.set_session(
+            view_id,
+            cli_agent_session(CLIAgentSessionStatus::InProgress, true),
+            ctx,
+        );
+    });
+    for body in bodies {
+        updates.set(0);
+        let event = parse_event(Some("warp://cli-agent"), body).unwrap();
+        model.update(app, |m, ctx| m.update_from_event(view_id, &event, ctx));
+    }
+    model.read(app, |m, _| {
+        let session = m.session(view_id).unwrap();
+        (
+            session.status.clone(),
+            session.session_context.background_shells.clone(),
+            updates.get(),
+        )
+    })
+}
 
-    assert_eq!(
-        session.apply_event(&event),
-        Some(CLIAgentSessionStatus::Success)
-    );
-    assert_eq!(
-        session.session_context.background_shells,
-        vec![
-            CLIAgentBackgroundShell {
-                description: Some("Start dev server".to_owned()),
-                command: Some("npm run dev".to_owned()),
-            },
-            CLIAgentBackgroundShell {
+const STOP_WITH_DEV_SERVER: &str = r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"background_shells":[{"description":"Start dev server","command":"npm run dev"}]}"#;
+
+fn dev_server() -> CLIAgentBackgroundShell {
+    CLIAgentBackgroundShell {
+        description: Some("Start dev server".to_owned()),
+        command: Some("npm run dev".to_owned()),
+    }
+}
+
+#[test]
+fn reported_background_shells_replace_the_previous_list() {
+    App::test((), |mut app| async move {
+        let (status, shells, _) = background_shells_after(
+            &mut app,
+            &[
+                STOP_WITH_DEV_SERVER,
+                r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"background_shells":[{"command":"sleep 60"}]}"#,
+            ],
+        );
+
+        assert_eq!(status, CLIAgentSessionStatus::Success);
+        assert_eq!(
+            shells,
+            vec![CLIAgentBackgroundShell {
                 description: None,
                 command: Some("sleep 60".to_owned()),
-            },
-        ]
-    );
+            }]
+        );
+    });
 }
 
 #[test]
-fn stop_from_plugin_without_background_shells_leaves_them_empty() {
-    let body = r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"session_cron_count":0}"#;
-    let event = parse_event(Some("warp://cli-agent"), body).unwrap();
-    let mut session = cli_agent_session(CLIAgentSessionStatus::InProgress, true);
+fn events_without_background_shells_keep_the_previous_list() {
+    App::test((), |mut app| async move {
+        let (status, shells, _) = background_shells_after(
+            &mut app,
+            &[
+                STOP_WITH_DEV_SERVER,
+                r#"{"v":1,"agent":"claude","event":"prompt_submit","query":"how is it going"}"#,
+            ],
+        );
 
-    session.apply_event(&event);
-
-    assert!(session.session_context.background_shells.is_empty());
+        assert_eq!(status, CLIAgentSessionStatus::InProgress);
+        assert_eq!(shells, vec![dev_server()]);
+    });
 }
 
 #[test]
-fn prompt_submit_clears_background_shells() {
-    let stop = parse_event(
-        Some("warp://cli-agent"),
-        r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"background_shells":[{"description":"Start dev server","command":"npm run dev"}]}"#,
-    )
-    .unwrap();
-    let prompt_submit = parse_event(
-        Some("warp://cli-agent"),
-        r#"{"v":1,"agent":"claude","event":"prompt_submit","query":"<task-notification>"}"#,
-    )
-    .unwrap();
-    let mut session = cli_agent_session(CLIAgentSessionStatus::InProgress, true);
-    session.apply_event(&stop);
+fn empty_background_shells_clear_the_previous_list() {
+    App::test((), |mut app| async move {
+        let (_, shells, _) = background_shells_after(
+            &mut app,
+            &[
+                STOP_WITH_DEV_SERVER,
+                r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"background_shells":[]}"#,
+            ],
+        );
 
-    assert_eq!(
-        session.apply_event(&prompt_submit),
-        Some(CLIAgentSessionStatus::InProgress)
-    );
-    assert!(session.session_context.background_shells.is_empty());
+        assert!(shells.is_empty());
+    });
+}
+
+#[test]
+fn unrecognized_event_updates_background_shells_without_changing_status() {
+    App::test((), |mut app| async move {
+        let (status, shells, updates) = background_shells_after(
+            &mut app,
+            &[
+                r#"{"v":1,"agent":"codex","event":"stop"}"#,
+                r#"{"v":1,"agent":"codex","event":"background_shells_changed","background_shells":[{"description":"Start dev server","command":"npm run dev"}]}"#,
+            ],
+        );
+
+        assert_eq!(status, CLIAgentSessionStatus::Success);
+        assert_eq!(shells, vec![dev_server()]);
+        assert_eq!(updates, 1, "the tab must redraw when only the list changed");
+    });
 }
 
 // --- Ctrl-C pending-cancel state machine ---
