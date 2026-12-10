@@ -75,7 +75,7 @@ use crate::code::editor::line_iterator::LineIterator;
 use crate::code_review::comments::{CommentId, CommentOrigin, LineDiffContent};
 use crate::editor::InteractionState;
 use crate::notebooks::editor::model::word_unit;
-use crate::settings::{AppEditorSettings, AppEditorSettingsChangedEvent};
+use crate::settings::{AppEditorSettings, AppEditorSettingsChangedEvent, MarkdownKeyValueColors};
 use crate::util::link_detection::get_word_range_at_offset;
 
 /// An opaque handle to a stable line in the editor content, suitable for scroll
@@ -413,12 +413,14 @@ impl CodeEditorModel {
             me.handle_content_model_event(event, ctx);
         });
 
-        ctx.subscribe_to_model(&AppEditorSettings::handle(ctx), |me, _, event, ctx| {
-            if let AppEditorSettingsChangedEvent::MarkdownKeyValueColorsSetting { .. } = event {
-                me.set_color_map(ctx);
-                ctx.notify();
-            }
-        });
+        if ctx.has_singleton_model::<AppEditorSettings>() {
+            ctx.subscribe_to_model(&AppEditorSettings::handle(ctx), |me, _, event, ctx| {
+                if let AppEditorSettingsChangedEvent::MarkdownKeyValueColorsSetting { .. } = event {
+                    me.set_color_map(ctx);
+                    ctx.notify();
+                }
+            });
+        }
 
         let selection_model = ctx.add_model(|_ctx| BufferSelectionModel::new(content.clone()));
 
@@ -1410,7 +1412,11 @@ impl CodeEditorModel {
     fn syntax_highlighting_color_map(ctx: &mut ModelContext<Self>) -> ColorMap {
         let appearance = Appearance::as_ref(ctx);
         let terminal_color = appearance.theme().terminal_colors().normal;
-        let colors = &AppEditorSettings::as_ref(ctx).markdown_key_value_colors;
+        let colors = if ctx.has_singleton_model::<AppEditorSettings>() {
+            *AppEditorSettings::as_ref(ctx).markdown_key_value_colors
+        } else {
+            MarkdownKeyValueColors::default()
+        };
         let markdown_colors = match appearance.theme().inferred_color_scheme() {
             ColorScheme::DarkOnLight => colors.light,
             ColorScheme::LightOnDark => colors.dark,
