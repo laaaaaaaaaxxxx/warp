@@ -1,10 +1,10 @@
 name: rerun-unacquired
 
-# 每 20 分钟让 runner-retry 看一遍：最新一次运行因为没分到托管机器失败的，原样重跑。错开整点高峰。
+# build-warp-oss 一发起，就让 runner-retry 守着那次运行：没分到托管机器的，原样重跑。
 on:
-  schedule:
-    - cron: '7,27,47 * * * *'
-  workflow_dispatch: {}
+  workflow_run:
+    workflows: [build-warp-oss]
+    types: [requested]
 
 permissions:
   actions: write
