@@ -62,7 +62,6 @@ pub(super) fn parse(body: &str) -> Option<CLIAgentEvent> {
             error_type: raw.error_type,
             pending_background_work_count,
             background_shells: raw.background_shells,
-            completion_message: raw.completion_message,
         },
         source: CLIAgentEventSource::RichPlugin,
     })

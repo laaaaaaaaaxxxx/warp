@@ -159,15 +159,14 @@ impl AgentNotificationsModel {
                     let title = session_context
                         .display_title()
                         .unwrap_or_else(|| format!("{} completed", agent.display_name()));
-                    let message = match (&session_context.completion_message, agent) {
-                        (Some(message), _) => message.clone(),
-                        (None, CLIAgent::Codex) => "Notification from Codex".to_owned(),
-                        (None, _) => "Task completed.".to_owned(),
+                    let message = match agent {
+                        CLIAgent::Codex => "Notification from Codex",
+                        _ => "Task completed.",
                     };
                     let metadata = TerminalViewMetadata::lookup(*terminal_view_id, ctx);
                     self.add_notification(
                         title,
-                        message,
+                        message.to_owned(),
                         NotificationCategory::Complete,
                         NotificationSourceAgent::CLI {
                             agent: *agent,

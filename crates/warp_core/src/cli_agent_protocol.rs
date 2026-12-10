@@ -38,8 +38,6 @@ pub struct CLIAgentNotification {
     /// Every shell the agent has running in the background. Any event may carry the list, and it
     /// replaces the previous one; omit it to leave the previous list as is.
     pub background_shells: Option<Vec<CLIAgentBackgroundShell>>,
-    /// Body of the notification shown when the agent stops; omit it for Warp's default text.
-    pub completion_message: Option<String>,
 }
 
 /// A shell the agent started in the background (Bash `run_in_background`, Monitor).
@@ -75,7 +73,6 @@ impl CLIAgentNotification {
             background_task_count: None,
             session_cron_count: None,
             background_shells: None,
-            completion_message: None,
         }
     }
 }

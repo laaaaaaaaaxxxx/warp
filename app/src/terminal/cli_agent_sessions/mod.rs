@@ -79,8 +79,6 @@ pub struct CLIAgentSessionContext {
     pub response: Option<String>,
     /// The background shells the agent last reported. Only the agent's reports change this list.
     pub background_shells: Vec<CLIAgentBackgroundShell>,
-    /// Notification body the agent gave with its last stop.
-    pub completion_message: Option<String>,
 }
 
 /// State of the rich input editor for composing a prompt to send to a CLI agent.
@@ -255,7 +253,6 @@ impl CLIAgentSession {
             CLIAgentEventType::Stop => {
                 self.session_context.query = event.payload.query.clone();
                 self.session_context.response = event.payload.response.clone();
-                self.session_context.completion_message = event.payload.completion_message.clone();
                 self.clear_permission_scoped_state();
                 // The agent will wake itself again once that work finishes, so this turn
                 // boundary is a pause rather than the end of the session.
