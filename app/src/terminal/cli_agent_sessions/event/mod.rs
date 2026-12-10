@@ -54,6 +54,8 @@ pub struct CLIAgentEventPayload {
     pub pending_background_work_count: Option<u32>,
     /// The agent's running background shells. `None` when this event does not report them.
     pub background_shells: Option<Vec<CLIAgentBackgroundShell>>,
+    /// Notification body for a `Stop`. `None` when the plugin leaves the text to Warp.
+    pub completion_message: Option<String>,
 }
 
 impl CLIAgentEventPayload {

@@ -4719,44 +4719,56 @@ fn render_git_branch_text(
         .finish()
 }
 
-/// Puts the count of shells a CLI agent left running at the right end of a compact subtitle.
+/// Puts the count of shells a CLI agent left running at the right end of a compact subtitle, after
+/// a lightning bolt if any of them is a service.
 fn render_with_background_shell_count(
     subtitle: Box<dyn Element>,
-    background_shell_count: usize,
+    background_shells: &[CLIAgentBackgroundShell],
     text_color: WarpThemeFill,
     icon_color: WarpThemeFill,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
-    if background_shell_count == 0 {
+    if background_shells.is_empty() {
         return subtitle;
     }
+    let count = Flex::row()
+        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+        .with_spacing(2.)
+        .with_child(
+            ConstrainedBox::new(UiIcon::Terminal.to_warpui_icon(icon_color).finish())
+                .with_width(10.5)
+                .with_height(10.5)
+                .finish(),
+        )
+        .with_child(
+            Text::new_inline(
+                background_shells.len().to_string(),
+                appearance.ui_font_family(),
+                10.,
+            )
+            .with_style(Properties::default().weight(Weight::Medium))
+            .with_color(text_color.into())
+            .finish(),
+        )
+        .finish();
+    let mut indicators = Flex::row()
+        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+        .with_spacing(6.);
+    if background_shells.iter().any(|shell| shell.is_service) {
+        indicators.add_child(
+            ConstrainedBox::new(UiIcon::Lightning.to_warpui_icon(icon_color).finish())
+                .with_width(7.5)
+                .with_height(7.5)
+                .finish(),
+        );
+    }
+    indicators.add_child(count);
     Flex::row()
         .with_main_axis_size(MainAxisSize::Max)
         .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
         .with_cross_axis_alignment(CrossAxisAlignment::Center)
         .with_child(Shrinkable::new(1., subtitle).finish())
-        .with_child(
-            Flex::row()
-                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_spacing(2.)
-                .with_child(
-                    ConstrainedBox::new(UiIcon::Terminal.to_warpui_icon(icon_color).finish())
-                        .with_width(10.5)
-                        .with_height(10.5)
-                        .finish(),
-                )
-                .with_child(
-                    Text::new_inline(
-                        background_shell_count.to_string(),
-                        appearance.ui_font_family(),
-                        10.,
-                    )
-                    .with_style(Properties::default().weight(Weight::Medium))
-                    .with_color(text_color.into())
-                    .finish(),
-                )
-                .finish(),
-        )
+        .with_child(indicators.finish())
         .finish()
 }
 
@@ -7534,9 +7546,11 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                 app,
             );
 
-            let background_shell_count = CLIAgentSessionsModel::as_ref(app)
+            let background_shells = CLIAgentSessionsModel::as_ref(app)
                 .session(terminal_view.id())
-                .map_or(0, |session| session.session_context.background_shells.len());
+                .map_or(&[][..], |session| {
+                    &session.session_context.background_shells
+                });
 
             // Subtitle based on "Additional metadata"
             let subtitle: Option<Box<dyn Element>> = match compact_subtitle {
@@ -7555,7 +7569,7 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                     };
                     render_with_background_shell_count(
                         branch,
-                        background_shell_count,
+                        background_shells,
                         sub_text_color,
                         theme.disabled_text_color(theme.background()),
                         appearance,

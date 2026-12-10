@@ -929,6 +929,7 @@ fn dev_server() -> CLIAgentBackgroundShell {
     CLIAgentBackgroundShell {
         description: Some("Start dev server".to_owned()),
         command: Some("npm run dev".to_owned()),
+        is_service: false,
     }
 }
 
@@ -939,7 +940,7 @@ fn reported_background_shells_replace_the_previous_list() {
             &mut app,
             &[
                 STOP_WITH_DEV_SERVER,
-                r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"background_shells":[{"command":"sleep 60"}]}"#,
+                r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"background_shells":[{"command":"sleep 60","is_service":true}]}"#,
             ],
         );
 
@@ -949,6 +950,7 @@ fn reported_background_shells_replace_the_previous_list() {
             vec![CLIAgentBackgroundShell {
                 description: None,
                 command: Some("sleep 60".to_owned()),
+                is_service: true,
             }]
         );
     });

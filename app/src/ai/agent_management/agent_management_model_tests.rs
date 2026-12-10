@@ -14,8 +14,14 @@ use crate::ai::agent_management::notifications::{
 use crate::ai::artifacts::Artifact;
 use crate::ai::blocklist::BlocklistAIHistoryEvent;
 use crate::settings::AISettings;
-use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+use crate::terminal::CLIAgent;
+use crate::terminal::cli_agent_sessions::event::parse_event;
+use crate::terminal::cli_agent_sessions::{
+    CLIAgentInputState, CLIAgentSession, CLIAgentSessionContext, CLIAgentSessionStatus,
+    CLIAgentSessionsModel,
+};
 use crate::test_util::settings::initialize_settings_for_tests;
+use crate::workspace::WorkspaceRegistry;
 
 fn setup_app(
     app: &mut App,
@@ -438,5 +444,53 @@ fn in_progress_resume_clears_stale_notification_and_adds_none() {
                  (covers PRODUCT.md (18))"
             );
         });
+    });
+}
+
+#[test]
+fn cli_agent_stop_notification_uses_the_message_the_agent_gave() {
+    App::test((), |mut app| async move {
+        let _guard = FeatureFlag::HOANotifications.override_enabled(true);
+        let (_, notifications) = setup_app(&mut app);
+        app.add_singleton_model(|_| WorkspaceRegistry::new());
+        let sessions = CLIAgentSessionsModel::handle(&app);
+        let terminal_view_id = EntityId::new();
+        sessions.update(&mut app, |sessions, ctx| {
+            let session = CLIAgentSession {
+                agent: CLIAgent::Claude,
+                status: CLIAgentSessionStatus::InProgress,
+                session_context: CLIAgentSessionContext::default(),
+                input_state: CLIAgentInputState::Closed,
+                should_auto_toggle_input: false,
+                listener: None,
+                plugin_version: None,
+                remote_host: None,
+                draft_text: None,
+                custom_command_prefix: None,
+                received_rich_notification: true,
+            };
+            sessions.set_session(terminal_view_id, session, ctx);
+        });
+        let mut messages = vec![];
+        for stop in [
+            r#"{"v":1,"agent":"claude","event":"stop","completion_message":"Waiting on: Run the tests"}"#,
+            r#"{"v":1,"agent":"claude","event":"stop","background_shells":[{"command":"npm run dev","is_service":true}]}"#,
+        ] {
+            let event = parse_event(Some("warp://cli-agent"), stop).unwrap();
+            sessions.update(&mut app, |sessions, ctx| {
+                sessions.update_from_event(terminal_view_id, &event, ctx);
+            });
+            messages.push(notifications.read(&app, |model, _| {
+                model
+                    .notifications()
+                    .items_filtered(NotificationFilter::All)
+                    .next()
+                    .unwrap()
+                    .message
+                    .clone()
+            }));
+        }
+
+        assert_eq!(messages, ["Waiting on: Run the tests", "Task completed."]);
     });
 }

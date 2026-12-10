@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use ai_types::AIConversationId;
-use warp_core::cli_agent_protocol::CLIAgentBackgroundShell;
 use warp_features::FeatureFlag;
 use warpui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity, ViewHandle, WindowId};
 
@@ -160,10 +159,10 @@ impl AgentNotificationsModel {
                     let title = session_context
                         .display_title()
                         .unwrap_or_else(|| format!("{} completed", agent.display_name()));
-                    let message = match (session_context.background_shells.as_slice(), agent) {
-                        ([first, rest @ ..], _) => background_shells_message(first, rest.len()),
-                        ([], CLIAgent::Codex) => "Notification from Codex".to_owned(),
-                        ([], _) => "Task completed.".to_owned(),
+                    let message = match (&session_context.completion_message, agent) {
+                        (Some(message), _) => message.clone(),
+                        (None, CLIAgent::Codex) => "Notification from Codex".to_owned(),
+                        (None, _) => "Task completed.".to_owned(),
                     };
                     let metadata = TerminalViewMetadata::lookup(*terminal_view_id, ctx);
                     self.add_notification(
@@ -542,20 +541,6 @@ impl ConversationStatus {
             | ConversationStatus::WaitingForEvents
             | ConversationStatus::Cancelled => false,
         }
-    }
-}
-
-/// Completion notice for a CLI agent that answered while shells it started keep running.
-fn background_shells_message(first: &CLIAgentBackgroundShell, more: usize) -> String {
-    let label = first
-        .description
-        .as_deref()
-        .or(first.command.as_deref())
-        .and_then(|text| text.lines().next())
-        .unwrap_or_default();
-    match more {
-        0 => format!("Waiting on: {label}"),
-        _ => format!("Waiting on: {label} +{more}"),
     }
 }
 
