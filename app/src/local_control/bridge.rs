@@ -131,6 +131,7 @@ impl LocalControlBridge {
             | ActionKind::CodeLspRestart
             | ActionKind::CodeNavigateBack
             | ActionKind::CodeNavigateForward
+            | ActionKind::CodeProjectExplorerRefresh
             | ActionKind::FileOpen => app_state::handle(
                 &self.instance_id,
                 request.action.kind,

@@ -198,6 +198,13 @@ pub struct LspRestartParams {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct ProjectExplorerRefreshParams {
+    /// Absolute path of the workspace (repo root) to rescan.
+    pub workspace_path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TabActivateParams {
     pub mode: TabActivationMode,
 }

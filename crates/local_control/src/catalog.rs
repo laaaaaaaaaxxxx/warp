@@ -51,6 +51,7 @@ pub enum ActionParameterSpec {
     PageQuery,
     PaneMove,
     PaneSplit,
+    ProjectExplorerRefresh,
     Query,
     Rename,
     Resize,
@@ -332,5 +333,6 @@ define_action_catalog! {
         CodeLspRestart => { name: "code.lsp.restart", status: Implemented, target: Code, params: LspRestart, result: Acknowledgement },
         CodeNavigateBack => { name: "code.navigate.back", status: Implemented, target: Code, params: None, result: Acknowledgement },
         CodeNavigateForward => { name: "code.navigate.forward", status: Implemented, target: Code, params: None, result: Acknowledgement },
+        CodeProjectExplorerRefresh => { name: "code.project_explorer.refresh", status: Implemented, target: Code, params: ProjectExplorerRefresh, result: Acknowledgement },
     }
 }

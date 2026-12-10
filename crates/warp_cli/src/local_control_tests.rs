@@ -372,6 +372,17 @@ fn retained_action_examples() -> Vec<(ActionKind, Vec<&'static str>)> {
             vec!["warpctrl", "pane", "move", "--dest-tab", "7023"],
         ),
         (
+            ActionKind::CodeProjectExplorerRefresh,
+            vec![
+                "warpctrl",
+                "code",
+                "project-explorer",
+                "refresh",
+                "--workspace",
+                "/root/project/warp",
+            ],
+        ),
+        (
             ActionKind::CodeLspRestart,
             vec![
                 "warpctrl",
@@ -809,6 +820,9 @@ fn parsed_action_kind(command: &ControlCommand) -> Option<ActionKind> {
                     Some(ActionKind::CodeLspRestart)
                 }
             },
+            crate::local_control::CodeCommand::ProjectExplorer(
+                crate::local_control::CodeProjectExplorerCommand::Refresh(_),
+            ) => Some(ActionKind::CodeProjectExplorerRefresh),
             crate::local_control::CodeCommand::Navigate(command) => match command {
                 crate::local_control::CodeNavigateCommand::Back(_) => {
                     Some(ActionKind::CodeNavigateBack)

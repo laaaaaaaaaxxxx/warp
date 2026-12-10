@@ -4,10 +4,11 @@ use local_control::protocol::{
     Action, ActionKind, ActionNameParams, BackgroundParams, BindingNameParams, BooleanValueParams,
     ColorValueParams, ControlError, DirectionParams, EmptyParams, ErrorCode, FileOpenParams,
     KeyParams, KeyValueParams, LspEnableParams, LspRestartParams, PageQueryParams,
-    PaneMoveDestination, PaneMoveParams, PaneSplitParams, QueryParams, RenameParams,
-    RequestEnvelope, ResizeParams, RightPanelResizeParams, SelectionRange, SelectionRangesParams,
-    SettingListParams, TabActivateParams, TabActivationMode, TabCloseMode, TabCloseParams,
-    TabCreateParams, TabGroupMoveParams, TabSelector, TextParams, ThemeNameParams,
+    PaneMoveDestination, PaneMoveParams, PaneSplitParams, ProjectExplorerRefreshParams,
+    QueryParams, RenameParams, RequestEnvelope, ResizeParams, RightPanelResizeParams,
+    SelectionRange, SelectionRangesParams, SettingListParams, TabActivateParams, TabActivationMode,
+    TabCloseMode, TabCloseParams, TabCreateParams, TabGroupMoveParams, TabSelector, TextParams,
+    ThemeNameParams,
 };
 use local_control::selection::select_instance;
 use serde::Serialize;
@@ -18,12 +19,12 @@ use crate::local_control::output::{write_json, write_json_line};
 use crate::local_control::selectors::{instance_selector, target_selector};
 use crate::local_control::{
     ActionCatalogCommand, AppCommand, AppearanceCommand, CapabilityCommand, CodeCommand,
-    CodeLspCommand, CodeNavigateCommand, FileCommand, InputCommand, InstanceCommand,
-    KeybindingCommand, PaneCommand, SelectionCommand, SessionCommand, SettingCommand,
-    SurfaceCommand, SurfaceOpenCommand, SurfaceOpenToggleCommand, SurfaceQueryCommand,
-    SurfaceRightPanelCommand, SurfaceSettingsCommand, SurfaceToggleCommand, TabActivateArgs,
-    TabCloseArgs, TabColorCommand, TabCommand, TabGroupCommand, TargetArgs, ThemeCommand,
-    WindowCommand,
+    CodeLspCommand, CodeNavigateCommand, CodeProjectExplorerCommand, FileCommand, InputCommand,
+    InstanceCommand, KeybindingCommand, PaneCommand, SelectionCommand, SessionCommand,
+    SettingCommand, SurfaceCommand, SurfaceOpenCommand, SurfaceOpenToggleCommand,
+    SurfaceQueryCommand, SurfaceRightPanelCommand, SurfaceSettingsCommand, SurfaceToggleCommand,
+    TabActivateArgs, TabCloseArgs, TabColorCommand, TabCommand, TabGroupCommand, TargetArgs,
+    ThemeCommand, WindowCommand,
 };
 
 pub(super) fn run_surface_command(
@@ -873,6 +874,16 @@ pub(super) fn run_code_command(
                 output_format,
             ),
         },
+        CodeCommand::ProjectExplorer(CodeProjectExplorerCommand::Refresh(args)) => {
+            run_action_with_params(
+                args.target,
+                ActionKind::CodeProjectExplorerRefresh,
+                ProjectExplorerRefreshParams {
+                    workspace_path: args.workspace_path,
+                },
+                output_format,
+            )
+        }
     }
 }
 

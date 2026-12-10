@@ -656,6 +656,25 @@ pub enum CodeCommand {
     /// Walk the editor's cursor-position history.
     #[command(subcommand)]
     Navigate(CodeNavigateCommand),
+    /// Control the project explorer's file index.
+    #[command(subcommand)]
+    ProjectExplorer(CodeProjectExplorerCommand),
+}
+
+#[derive(Debug, Clone, Subcommand)]
+pub enum CodeProjectExplorerCommand {
+    /// Discard a workspace's file index and rescan it from disk.
+    Refresh(CodeProjectExplorerRefreshArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct CodeProjectExplorerRefreshArgs {
+    /// Absolute path of the workspace (repo root).
+    #[arg(long = "workspace")]
+    pub workspace_path: String,
+
+    #[command(flatten)]
+    pub target: TargetArgs,
 }
 
 #[derive(Debug, Clone, Subcommand)]

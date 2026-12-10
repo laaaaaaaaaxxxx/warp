@@ -58,6 +58,9 @@ pub(crate) fn validate_action_params(action: &::local_control::Action) -> Result
         ActionParameterSpec::PaneSplit => {
             parse_params::<::local_control::protocol::PaneSplitParams>(action)
         }
+        ActionParameterSpec::ProjectExplorerRefresh => {
+            parse_params::<::local_control::protocol::ProjectExplorerRefreshParams>(action)
+        }
         ActionParameterSpec::Query => parse_params::<QueryParams>(action),
         ActionParameterSpec::Rename => parse_params::<RenameParams>(action),
         ActionParameterSpec::Resize => parse_params::<ResizeParams>(action),

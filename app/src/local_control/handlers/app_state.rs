@@ -9,10 +9,15 @@ use std::path::{Path, PathBuf};
 use ::local_control::protocol::{
     Axis as ControlAxis, Direction as ControlDirection, DirectionParams, FileOpenParams,
     LspEnableParams, LspRestartParams, PageQueryParams, PaneMoveDestination, PaneMoveParams,
-    PaneSplitParams, QueryParams, ResizeParams, RightPanelResizeParams, TabActivateParams,
-    TabActivationMode, TabCreateParams, TabTarget, TabType, TargetSelector, TextParams,
+    PaneSplitParams, ProjectExplorerRefreshParams, QueryParams, ResizeParams,
+    RightPanelResizeParams, TabActivateParams, TabActivationMode, TabCreateParams, TabTarget,
+    TabType, TargetSelector, TextParams,
 };
 use ::local_control::{ActionKind, ControlError, ErrorCode, InstanceId};
+#[cfg(feature = "local_fs")]
+use repo_metadata::repositories::DetectedRepositories;
+#[cfg(feature = "local_fs")]
+use repo_metadata::{RepoMetadataModel, RepositoryIdentifier};
 use serde_json::json;
 #[cfg(feature = "local_fs")]
 use settings::Setting;
@@ -69,6 +74,9 @@ pub(crate) fn handle(
         }
         ActionKind::CodeLspEnable => code_lsp_enable(instance_id, params, target, ctx),
         ActionKind::CodeLspRestart => code_lsp_restart(instance_id, params, ctx),
+        ActionKind::CodeProjectExplorerRefresh => {
+            code_project_explorer_refresh(instance_id, params, ctx)
+        }
         ActionKind::CodeNavigateBack => workspace_action(
             instance_id,
             ActionKind::CodeNavigateBack,
@@ -389,6 +397,43 @@ fn code_lsp_restart(
     for server in servers {
         server.update(ctx, |server, ctx| server.restart(ctx));
     }
+    Ok(ack(instance_id, action))
+}
+
+/// Discards the repo's file index and rescans it from disk.
+///
+/// The index can be wrong while its own state still reads as healthy, so this
+/// never inspects that state to decide whether a rescan is needed.
+#[cfg(feature = "local_fs")]
+fn code_project_explorer_refresh(
+    instance_id: &Option<InstanceId>,
+    params: &serde_json::Value,
+    ctx: &mut ModelContext<LocalControlBridge>,
+) -> Result<serde_json::Value, ControlError> {
+    let action = ActionKind::CodeProjectExplorerRefresh;
+    let ProjectExplorerRefreshParams { workspace_path } = decode_params(params)?;
+    let missing_target = |reason: String| {
+        ControlError::new(
+            ErrorCode::MissingTarget,
+            format!(
+                "{} cannot rescan {workspace_path}: {reason}",
+                action.as_str()
+            ),
+        )
+    };
+
+    let repo_root = DetectedRepositories::as_ref(ctx)
+        .get_root_for_path(&LocalOrRemotePath::Local(PathBuf::from(&workspace_path)))
+        .and_then(|root| StandardizedPath::try_from_local(root.to_local_path()?).ok())
+        .ok_or_else(|| missing_target("no git repository opened there".to_owned()))?;
+
+    RepoMetadataModel::handle(ctx)
+        .update(ctx, |model, ctx| {
+            // Errs only when there is no index to discard.
+            let _ = model.remove_repository(&RepositoryIdentifier::local(repo_root.clone()), ctx);
+            model.index_local_directory_path(&repo_root, ctx)
+        })
+        .map_err(|error| missing_target(error.to_string()))?;
     Ok(ack(instance_id, action))
 }
 
