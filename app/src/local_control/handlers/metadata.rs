@@ -9,6 +9,7 @@ use ::local_control::protocol::{
 use ::local_control::{
     Action, ActionKind, ActionMetadata, ControlError, ErrorCode, InstanceId, PROTOCOL_VERSION,
 };
+use ::remote_server::manager::RemoteServerManager;
 use serde::Serialize;
 use serde_json::{Value, json};
 use settings::Setting as _;
@@ -17,6 +18,7 @@ use warp_features::FeatureFlag;
 use warp_util::local_or_remote_path::LocalOrRemotePath;
 use warpui::{AppContext, ModelContext, SingletonEntity, ViewHandle, WindowId};
 
+use crate::code::file_tree::FileTreeView;
 use crate::code_review::code_review_view::CodeReviewView;
 use crate::drive::settings::WarpDriveSettings;
 use crate::local_control::LocalControlBridge;
@@ -27,7 +29,6 @@ use crate::tab::SelectedTabColor;
 use crate::terminal::cli_agent_sessions::{CLIAgentSessionStatus, CLIAgentSessionsModel};
 use crate::workspace::Workspace;
 use crate::workspace::tab_settings::TabSettings;
-use ::remote_server::manager::RemoteServerManager;
 
 #[derive(Serialize)]
 struct InstanceResponse<'a> {
@@ -793,6 +794,17 @@ pub(crate) fn pane_list(
         let pane_size = entry.pane_group.update(ctx, |pane_group, cx| {
             pane_group.pane_size_by_id(entry.pane_id, cx)
         });
+        // Each tab owns a file tree, but only the shown tab's tree can be active, so the window's
+        // active tree is this tab's.
+        let project_explorer_selected_path = if entry.tab_index == entry.workspace_active_tab_index
+        {
+            ctx.views_of_type::<FileTreeView>(entry.window_id)
+                .into_iter()
+                .flatten()
+                .find_map(|tree| tree.read(ctx, |tree, _| tree.visible_selected_path()))
+        } else {
+            None
+        };
         panes.push(json!({
             "pane_id": entry.pane_id.to_string(),
             "tab_id": entry.tab_id,
@@ -829,6 +841,8 @@ pub(crate) fn pane_list(
             "width_points": pane_size.map(|size| size.x()),
             "height_points": pane_size.map(|size| size.y()),
             "selections": selections,
+            "project_explorer_selected_path": project_explorer_selected_path
+                .map(|path| path.display().to_string()),
         }));
     }
     Ok(json!({

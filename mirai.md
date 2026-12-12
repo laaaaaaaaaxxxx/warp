@@ -688,6 +688,12 @@ commit:自动重跑改为构建发起时守候
 - Why:
   - agent: 每 20 分钟一次的定时上线 11 小时，GitHub 一次都没触发。
 
+commit:项目树选中
+- title:
+  - ✨ feat(EPY-1229): pane inspect 交出项目树里选中的路径
+- How:
+  - agent: 本 tab 的树可见 → 选中项的本机路径；左栏关着、不在 Project Explorer、后台 tab、远端根 → `null`
+
 commit:OSC 8 flag
 - title:
   - oss: enable OscHyperlinks feature flag in OSS build

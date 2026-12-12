@@ -2123,6 +2123,21 @@ impl FileTreeView {
         })
     }
 
+    /// Local path of the selected item; `None` while the tree is hidden or the item is under a
+    /// remote root.
+    pub fn visible_selected_path(&self) -> Option<PathBuf> {
+        if !self.is_active()
+            || self
+                .selected_item
+                .as_ref()
+                .is_some_and(|id| self.is_remote_item(id))
+        {
+            return None;
+        }
+        self.selected_item_std_path()
+            .map(|path| path.to_local_path_lossy())
+    }
+
     /// Returns the path of the item relative to the repository root.
     fn relative_path_for_item(&self, id: &FileTreeIdentifier) -> Option<PathBuf> {
         let root_dir = self.root_directories.get(&id.root)?;
