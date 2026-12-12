@@ -825,6 +825,44 @@ fn auto_expand_preserves_existing_selection() {
 }
 
 #[test]
+fn visible_selected_path_is_hidden_with_the_tree() {
+    VirtualFS::test("file_tree_visible_selected_path", |dirs, mut vfs| {
+        vfs.mkdir("tree/sub")
+            .with_files(vec![Stub::FileWithContent("tree/sub/file.txt", "content")]);
+        let tree = dirs.tests().join("tree");
+        let sub = tree.join("sub");
+
+        App::test((), |mut app| async move {
+            let (_, repository_metadata_model) = initialize_app(&mut app);
+            let (_, file_tree_view) = app.add_window(WindowStyle::NotStealFocus, FileTreeView::new);
+
+            file_tree_view.update(&mut app, |view, ctx| {
+                view.set_is_active(true, ctx);
+                view.set_root_directories(vec![tree.clone()], ctx);
+            });
+            await_repository_indexed(&mut app, &repository_metadata_model, &tree).await;
+
+            file_tree_view.update(&mut app, |view, ctx| {
+                view.toggle_folder_expansion(&std_path(&tree), &std_path(&sub), ctx);
+                let id = view
+                    .find_directory_header_id(&std_path(&tree), &std_path(&sub))
+                    .expect("sub directory is flattened");
+                view.select_id(&id, ctx);
+            });
+            file_tree_view.read(&app, |view, _ctx| {
+                assert_eq!(view.visible_selected_path(), Some(sub.clone()));
+            });
+
+            file_tree_view.update(&mut app, |view, ctx| view.set_is_active(false, ctx));
+            file_tree_view.read(&app, |view, _ctx| {
+                assert!(view.selected_item.is_some());
+                assert_eq!(view.visible_selected_path(), None);
+            });
+        });
+    });
+}
+
+#[test]
 fn click_on_file_under_absorbed_descendant_keeps_file_selected() {
     // Simulates: user clicks a file in the tree. The code view opens it,
     // which causes `DirectoriesChanged` to fire with the file's
