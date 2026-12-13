@@ -8,14 +8,13 @@ oss:自构建
 
 oss:分支
 - What:
-  - 镜像分支为 `master`，补丁分支为 `oss-custom`（默认；2026-07-12 定）。
+  - `master` 是唯一的长期分支，承载全部自有补丁（默认）。
 - Why:
   - `warpctrl-cursor-inspect` 被甩下 28 commit 从未并入，`warpctrl-code-review-cursor` 07-08 侧枝投用未并回（07-12 收编并 rebase 至 `f9a0bf80`，同日删两侧枝 ＋ 清 1067 根上游快照分支）；两次都是功能失传。
-- How:
-  - 同步镜像分支
-    -- `master` 走服务端 fast-forward。
 - Rules:
-  - 补丁分支的同步基线为 `upstream/master`。
+  - 同步基线为 `upstream/master`。
+  - agent: 正式产物只从 `master` 出；worktree 分支的构建只供验收。
+  - agent: 装过 worktree 构建的分支，验收通过即合进 `master`。
   - agent: 同步后可执行程序必须编过：`cargo check -p warp --bins --features gui`
   - agent: 同步后 `warp_tui` 的测试必须全过：`cargo nextest run -p warp -p warp_tui --lib -E 'package(warp_tui)'`
 
@@ -23,7 +22,7 @@ oss:机器分工
 - What:
   - 三台各司一职：[[MiniPC]] 编译与实跑，[[parallels]] 虚拟机取证，[[mac]] 交付。
 - How:
-  - 写代码 / rebase 上游 / 解冲突 / 编译 / GUI 实跑 → [[MiniPC]] 的 `/root/project/warp`（`oss-custom`），画面经 Xvfb `:99` ＋ VNC 看，坐标见该实体「一、身份」
+  - 写代码 / rebase 上游 / 解冲突 / 编译 / GUI 实跑 → [[MiniPC]] 的 `/root/project/warp`（`master`），画面经 Xvfb `:99` ＋ VNC 看，坐标见该实体「一、身份」
   - 改动落在 macOS 专属物上，或在 [[MiniPC]] 上跑完仍下不了结论 → 开 [[parallels]] 虚拟机 `agent@10.211.55.7`（公钥免密）取证，规格与限制见该实体「基础设施」
   - 出正式产物 → 云端 `build-warp-oss.yml`
   - 换装 → [[mac]]，`Warp.app` 实际被人用的就是这台
@@ -70,8 +69,8 @@ oss:上游落差
 oss:commit
 - Rules:
   - 一个 commit 一条。
-  - 活跃项按 `oss-custom` 的 rebase 顺序排列，退役项置后、不参与该顺序。
-  - 不记 SHA——同步重写历史，当前哈希查 `git log upstream/master..oss-custom`。
+  - 活跃项按 `master` 的 rebase 顺序排列，退役项置后、不参与该顺序。
+  - 不记 SHA——同步重写历史，当前哈希查 `git log upstream/master..master`。
 
 ---
 
@@ -402,7 +401,7 @@ commit:Claude Bridge 独立身份
   - agent: 在现有 Warp fork 中提供独立的 Claude Bridge CLI 身份。
 - How:
   - agent: 启动 `claude-bridge` 或 `claude-bridge-OpenAI` → 绑定 `ClaudeBridge` 身份，复用 Claude CLI／插件能力，见 [EPY-911 实现](https://github.com/laaaaaaaaaxxxx/warp/commit/de2ce4870ca935f9cc5dad69e6731b46e4a22fd9)。
-  - agent: 渲染 Bridge → 使用浅薄荷圆底 `#CFEADE` 与深绿 SVG 芯 `#087D5A`；SVG 为 Warp 内置轮廓的独立副本，仅改填色，见 [Claude Bridge 图形出处](https://github.com/laaaaaaaaaxxxx/warp/blob/oss-custom/app/assets/bundled/svg/claude_bridge.source.md)。
+  - agent: 渲染 Bridge → 使用浅薄荷圆底 `#CFEADE` 与深绿 SVG 芯 `#087D5A`；SVG 为 Warp 内置轮廓的独立副本，仅改填色，见 [Claude Bridge 图形出处](https://github.com/laaaaaaaaaxxxx/warp/blob/master/app/assets/bundled/svg/claude_bridge.source.md)。
 - Rules:
   - human: 必须有一个独立的身份，不允许在 Claude 的身份上做任何的更改。
 
@@ -430,7 +429,7 @@ commit:Runtime 身份
   - agent: 工具向自己的终端写 OSC 777 `warp://cli-agent`、`agent` 为 `runtime` → 该 pane 挂 Runtime 身份
     -- `prompt_submit` → 运行中；`stop` → 正常停止（绿勾）；`stop_failure` → 故障（红三角）
   - agent: 命令块结束 → Runtime 会话不撤；关 pane 时 Warp 自己删
-  - agent: 渲染 → MingCute heartbeat 填充版，只把描边色改成 `#FF0000` 供着色，底色 Flexoki cyan-600 `#24837B`；出处与许可见 [Runtime 图形出处](https://github.com/laaaaaaaaaxxxx/warp/blob/oss-custom/app/assets/bundled/svg/runtime.source.md)
+  - agent: 渲染 → MingCute heartbeat 填充版，只把描边色改成 `#FF0000` 供着色，底色 Flexoki cyan-600 `#24837B`；出处与许可见 [Runtime 图形出处](https://github.com/laaaaaaaaaxxxx/warp/blob/master/app/assets/bundled/svg/runtime.source.md)
 - Rules:
   - human: make 的对接很显然是在 make 代码里面的 而非 warp
   - agent: Warp 不按命令名认 Runtime——`make`、`just` 都不进前缀匹配，身份只来自工具发的事件。

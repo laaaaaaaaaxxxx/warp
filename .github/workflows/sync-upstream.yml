@@ -1,7 +1,7 @@
 name: sync-upstream
 
-# 把 oss-custom 的补丁重建到上游最新，结果只推 staging 分支，绝不碰 oss-custom。
-# 补丁清单不写死在这里——每次运行现算 upstream..oss-custom，git 是唯一事实源。
+# 把 master 的补丁重建到上游最新，结果只推 staging 分支，绝不碰 master。
+# 补丁清单不写死在这里——每次运行现算 upstream..master，git 是唯一事实源。
 
 on:
   workflow_dispatch:
@@ -27,10 +27,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout oss-custom（需全历史做 rebase）
+      - name: Checkout master（需全历史做 rebase）
         uses: actions/checkout@v4
         with:
-          ref: oss-custom
+          ref: master
           fetch-depth: 0
           # GITHUB_TOKEN 不许推 .github/workflows/ 下的文件，而 rebase 必然带上游的 workflow 改动
           token: ${{ secrets.SYNC_PAT }}
@@ -50,13 +50,13 @@ jobs:
           {
             echo "## 同步前现状"
             echo "上游 $UP = \`$(git rev-parse --short "$UP")\`"
-            echo "oss-custom  = \`$(git rev-parse --short origin/oss-custom)\`"
-            echo "共同基点    = \`$(git merge-base --short origin/oss-custom "$UP" 2>/dev/null || git rev-parse --short "$(git merge-base origin/oss-custom "$UP")")\`"
-            echo "落后上游    = **$(git rev-list --count "origin/oss-custom..$UP")** commit"
+            echo "master  = \`$(git rev-parse --short origin/master)\`"
+            echo "共同基点    = \`$(git merge-base --short origin/master "$UP" 2>/dev/null || git rev-parse --short "$(git merge-base origin/master "$UP")")\`"
+            echo "落后上游    = **$(git rev-list --count "origin/master..$UP")** commit"
             echo
-            echo "### 现有补丁（\`$UP..oss-custom\`）"
+            echo "### 现有补丁（\`$UP..master\`）"
             echo '```'
-            git log --oneline --reverse "$UP..origin/oss-custom"
+            git log --oneline --reverse "$UP..origin/master"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           UP="upstream/${{ inputs.upstream_ref }}"
           git checkout -B "$STAGING" "$UP"
-          for c in $(git rev-list --reverse "$UP..origin/oss-custom"); do
+          for c in $(git rev-list --reverse "$UP..origin/master"); do
             short="${c:0:8}"
             subj="$(git log -1 --format=%s "$c")"
             if [ -n "$DROP" ] && printf '%s\n' $DROP | grep -qx "$short"; then
@@ -95,15 +95,15 @@ jobs:
         run: |
           set -euo pipefail
           UP="upstream/${{ inputs.upstream_ref }}"
-          OLD_BASE="$(git merge-base origin/oss-custom "$UP")"
+          OLD_BASE="$(git merge-base origin/master "$UP")"
           {
             echo "### range-diff（旧序列 vs 新序列）"
             echo '```'
-            git range-diff "$OLD_BASE..origin/oss-custom" "$UP..${{ inputs.staging_branch }}"
+            git range-diff "$OLD_BASE..origin/master" "$UP..${{ inputs.staging_branch }}"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: 推 staging（oss-custom 原地不动）
+      - name: 推 staging（master 原地不动）
         run: |
           set -euo pipefail
           git push --force origin "HEAD:refs/heads/${{ inputs.staging_branch }}"
