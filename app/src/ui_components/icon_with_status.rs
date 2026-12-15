@@ -3,9 +3,10 @@ use pathfinder_geometry::vector::vec2f;
 use warp_core::ui::icons::Icon as WarpIcon;
 use warp_core::ui::theme::color::internal_colors;
 use warp_core::ui::theme::{ColorScheme, Fill as WarpThemeFill, Fill as ThemeFill, WarpTheme};
+use warpui::assets::asset_cache::AssetSource;
 use warpui::elements::{
-    ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, OffsetPositioning, ParentAnchor,
-    ParentElement, ParentOffsetBounds, Radius, Stack,
+    CacheOption, ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, Image,
+    OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack,
 };
 
 use crate::ai::agent::conversation::{ConversationStatus, StatusColorStyle};
@@ -229,18 +230,42 @@ pub(crate) fn render_icon_with_status_with_badge_style(
             status,
             is_ambient,
         } => {
-            let brand_color = agent
-                .brand_color()
-                .unwrap_or(ColorU::new(100, 100, 100, 255));
-            let icon_color = agent.brand_icon_color();
-            let icon_element = agent
-                .icon()
-                .map(|icon| {
-                    icon.to_warpui_icon(WarpThemeFill::Solid(icon_color))
-                        .finish()
-                })
-                .unwrap_or_else(|| WarpIcon::Terminal.to_warpui_icon(sub_text).finish());
-            let circle = render_circle(icon_element, ThemeFill::Solid(brand_color), total_size);
+            let brand_circle = || {
+                let brand_color = agent
+                    .brand_color()
+                    .unwrap_or(ColorU::new(100, 100, 100, 255));
+                let icon_color = agent.brand_icon_color();
+                let icon_element = agent
+                    .icon()
+                    .map(|icon| {
+                        icon.to_warpui_icon(WarpThemeFill::Solid(icon_color))
+                            .finish()
+                    })
+                    .unwrap_or_else(|| WarpIcon::Terminal.to_warpui_icon(sub_text).finish());
+                render_circle(icon_element, ThemeFill::Solid(brand_color), total_size)
+            };
+            let circle = match agent.avatar_path() {
+                Some(path) => {
+                    let diameter = circle_size(total_size);
+                    let source = AssetSource::LocalFile {
+                        path,
+                        content_version: None,
+                    };
+                    ConstrainedBox::new(
+                        Image::new(source, CacheOption::BySize)
+                            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
+                                diameter / 2.,
+                            )))
+                            .before_load(brand_circle())
+                            .on_load_failure(brand_circle())
+                            .finish(),
+                    )
+                    .with_width(diameter)
+                    .with_height(diameter)
+                    .finish()
+                }
+                None => brand_circle(),
+            };
             attach_status_overlay(
                 circle,
                 status.as_ref(),

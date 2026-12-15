@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 use warp_cli::agent::Harness;
 use warp_completer::parsers::simple::{all_parsed_commands, top_level_command};
+use warp_core::paths::warp_home_config_dir;
 use warp_core::ui::icons::Icon;
 use warp_editor::content::buffer::Buffer;
 use warp_editor::content::markdown::MarkdownStyle;
@@ -354,6 +355,18 @@ impl CLIAgent {
             CLIAgent::Runtime => Some(Icon::RuntimeLogo),
             CLIAgent::Unknown => None,
         }
+    }
+
+    /// The user-supplied avatar at `<warp config dir>/cli_agents/<command prefix>/avatar.svg`,
+    /// drawn in place of the brand circle when the file loads.
+    pub fn avatar_path(&self) -> Option<String> {
+        if *self == CLIAgent::Unknown {
+            return None;
+        }
+        let dir = warp_home_config_dir()?
+            .join("cli_agents")
+            .join(self.command_prefix());
+        Some(dir.join("avatar.svg").to_string_lossy().into_owned())
     }
 
     /// Returns the skill providers whose skills this CLI agent can natively interpret.

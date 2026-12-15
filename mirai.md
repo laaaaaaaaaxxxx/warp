@@ -696,6 +696,28 @@ commit:项目树选中
   - agent: [[MiniPC]] 上 file_tree view 与 local_control 共 54 个测试全过，含新增的可见时交路径、隐藏后为 `null`；`cargo check -p warp --bins --features gui` 通过。
   - agent: [[mac]] 换装 build `20261212.134546` 后，开项目树时当前 tab 报 worktree 根路径、其余 3 个 tab 为 `null`；关左栏后 4 个 tab 全为 `null`。
 
+commit:Hermes 事件与头像
+- title:
+  - ✨ feat(EPY-1224): 接收 Hermes 的事件，头像改读约定位置的本地文件
+- What:
+  - agent: Hermes 的 `warp://cli-agent` 事件不再被丢弃，竖排 tab 与通知记在 Hermes 名下；任何 CLI agent 都能在约定位置放头像。
+- Why:
+  - human: 有一点很关键：它的优点在于插件改动不需要每次构建，而 Warp 只需要开放标准能力
+  - agent: Hermes 不在支持名单里，hook 只能借 grok 的名字发，与真正的 Grok 同开时分不清是谁答完了。
+- How:
+  - agent: 收到 Hermes 事件 → 走默认监听器；`is_agent_supported` 改由 `create_handler` 推出，写法同上游 [#16187](https://github.com/warpdotdev/warp/pull/16187)
+  - agent: 画 CLI agent 图标 → 读 `~/.warp-oss/cli_agents/<命令名>/avatar.svg`
+    -- 读到 → 原色画成圆形头像，状态角标照旧
+    -- 读不到 → 品牌圆
+  - agent: 换头像 → 替换文件后重启 Warp；文件按路径缓存、不监听改动
+  - agent: Hermes 的 hook 与头像文件归 agentic 的 `hermes_warp`
+- Rules:
+  - agent: 上游合并 #16187 后，`sync-upstream` 不再 pick 监听器那一半
+- tests:
+  - agent: [[MiniPC]] 上 cli_agent 与 icon_with_status 相关 277 个测试全过，含新增的 `hermes_structured_events_pass_support_gate_and_are_forwarded`；`cargo check -p warp --bins --features gui` 通过；clippy 只剩既有的 `pane_group` 重复 `#[allow]`。
+  - agent: [[MiniPC]] Xvfb 隔离实例，假 `hermes` 发事件：竖排 tab 画出约定位置的头像，运行中、等待授权、完成三种角标都在；`stop` 带提问时收件箱标题是提问、不带时是 `Hermes completed`；dunst 收到 blocked 与 finished 两条桌面通知。
+  - agent: [[mac]] 换装 build `20261214.031536` 后，真实的 Hermes 窗口收测试事件：面板一直是 Hermes，状态依次为运行中、等待授权、完成；头像没有加载失败的记录。
+
 commit:OSC 8 flag
 - title:
   - oss: enable OscHyperlinks feature flag in OSS build
