@@ -38,6 +38,9 @@ pub struct CLIAgentNotification {
     /// Every shell the agent has running in the background. Any event may carry the list, and it
     /// replaces the previous one; omit it to leave the previous list as is.
     pub background_shells: Option<Vec<CLIAgentBackgroundShell>>,
+    /// Every wakeup the agent has scheduled for itself, reported under the same rule as
+    /// `background_shells`.
+    pub scheduled_wakeups: Option<Vec<CLIAgentScheduledWakeup>>,
 }
 
 /// A shell the agent started in the background (Bash `run_in_background`, Monitor).
@@ -51,6 +54,15 @@ pub struct CLIAgentBackgroundShell {
     /// a port.
     #[serde(default)]
     pub is_service: bool,
+}
+
+/// A timer that will start another turn in an agent session that is otherwise idle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CLIAgentScheduledWakeup {
+    /// What the agent will be asked to do when the timer fires.
+    pub prompt: String,
+    /// When it fires, in the agent plugin's own words, such as a cron expression or a clock time.
+    pub schedule: String,
 }
 
 impl CLIAgentNotification {
@@ -73,6 +85,7 @@ impl CLIAgentNotification {
             background_task_count: None,
             session_cron_count: None,
             background_shells: None,
+            scheduled_wakeups: None,
         }
     }
 }

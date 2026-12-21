@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use input_classifier::InputType;
-use warp_core::cli_agent_protocol::CLIAgentBackgroundShell;
+use warp_core::cli_agent_protocol::{CLIAgentBackgroundShell, CLIAgentScheduledWakeup};
 use warp_core::execution_mode::{AppExecutionMode, ExecutionMode};
 use warpui::r#async::Timer;
 use warpui::{App, EntityId};
@@ -884,12 +884,9 @@ fn stop_without_pending_background_work_succeeds() {
     );
 }
 
-/// Sends each event body to one session in order, then returns the session's status, its
-/// background shells, and how many `SessionUpdated` events the last body emitted.
-fn background_shells_after(
-    app: &mut App,
-    bodies: &[&str],
-) -> (CLIAgentSessionStatus, Vec<CLIAgentBackgroundShell>, usize) {
+/// Sends each event body to one session in order, then returns the session and how many
+/// `SessionUpdated` events the last body emitted.
+fn session_after(app: &mut App, bodies: &[&str]) -> (CLIAgentSession, usize) {
     let model = app.add_singleton_model(|_| CLIAgentSessionsModel::new());
     let view_id = EntityId::new();
     let updates = Rc::new(Cell::new(0));
@@ -913,14 +910,21 @@ fn background_shells_after(
         let event = parse_event(Some("warp://cli-agent"), body).unwrap();
         model.update(app, |m, ctx| m.update_from_event(view_id, &event, ctx));
     }
-    model.read(app, |m, _| {
-        let session = m.session(view_id).unwrap();
-        (
-            session.status.clone(),
-            session.session_context.background_shells.clone(),
-            updates.get(),
-        )
-    })
+    let session = model.read(app, |m, _| m.session(view_id).unwrap().clone());
+    (session, updates.get())
+}
+
+/// Like `session_after`, reduced to the session's status, its background shells, and the count.
+fn background_shells_after(
+    app: &mut App,
+    bodies: &[&str],
+) -> (CLIAgentSessionStatus, Vec<CLIAgentBackgroundShell>, usize) {
+    let (session, updates) = session_after(app, bodies);
+    (
+        session.status,
+        session.session_context.background_shells,
+        updates,
+    )
 }
 
 const STOP_WITH_DEV_SERVER: &str = r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"background_shells":[{"description":"Start dev server","command":"npm run dev"}]}"#;
@@ -1001,6 +1005,52 @@ fn unrecognized_event_updates_background_shells_without_changing_status() {
         assert_eq!(status, CLIAgentSessionStatus::Success);
         assert_eq!(shells, vec![dev_server()]);
         assert_eq!(updates, 1, "the tab must redraw when only the list changed");
+    });
+}
+
+const STOP_WITH_WAKEUP: &str = r#"{"v":1,"agent":"claude","event":"stop","background_task_count":0,"background_shells":[],"scheduled_wakeups":[{"prompt":"check the build","schedule":"*/10 * * * *"}]}"#;
+
+#[test]
+fn stop_with_scheduled_wakeup_succeeds_and_keeps_the_wakeup_until_the_next_report() {
+    App::test((), |mut app| async move {
+        let (session, updates) = session_after(&mut app, &[STOP_WITH_WAKEUP]);
+
+        assert_eq!(session.status, CLIAgentSessionStatus::Success);
+        assert_eq!(
+            session.session_context.scheduled_wakeups,
+            vec![CLIAgentScheduledWakeup {
+                prompt: "check the build".to_owned(),
+                schedule: "*/10 * * * *".to_owned(),
+            }]
+        );
+        assert_eq!(updates, 1, "the tab must redraw when the list changed");
+    });
+    App::test((), |mut app| async move {
+        let (session, _) = session_after(
+            &mut app,
+            &[
+                STOP_WITH_WAKEUP,
+                r#"{"v":1,"agent":"claude","event":"prompt_submit","query":"check the build"}"#,
+            ],
+        );
+
+        assert_eq!(session.status, CLIAgentSessionStatus::InProgress);
+        assert_eq!(session.session_context.scheduled_wakeups.len(), 1);
+    });
+}
+
+#[test]
+fn empty_scheduled_wakeups_clear_the_previous_list() {
+    App::test((), |mut app| async move {
+        let (session, _) = session_after(
+            &mut app,
+            &[
+                STOP_WITH_WAKEUP,
+                r#"{"v":1,"agent":"claude","event":"stop","scheduled_wakeups":[]}"#,
+            ],
+        );
+
+        assert!(session.session_context.scheduled_wakeups.is_empty());
     });
 }
 
