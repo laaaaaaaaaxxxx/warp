@@ -1,7 +1,9 @@
 mod v1;
 
 use serde::Deserialize;
-use warp_core::cli_agent_protocol::{CLI_AGENT_NOTIFICATION_SENTINEL, CLIAgentBackgroundShell};
+use warp_core::cli_agent_protocol::{
+    CLI_AGENT_NOTIFICATION_SENTINEL, CLIAgentBackgroundShell, CLIAgentScheduledWakeup,
+};
 use warp_errors::report_error;
 
 use crate::terminal::CLIAgent;
@@ -54,6 +56,8 @@ pub struct CLIAgentEventPayload {
     pub pending_background_work_count: Option<u32>,
     /// The agent's running background shells. `None` when this event does not report them.
     pub background_shells: Option<Vec<CLIAgentBackgroundShell>>,
+    /// The agent's pending wakeups. `None` when this event does not report them.
+    pub scheduled_wakeups: Option<Vec<CLIAgentScheduledWakeup>>,
 }
 
 impl CLIAgentEventPayload {

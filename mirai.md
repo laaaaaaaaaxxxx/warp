@@ -718,6 +718,28 @@ commit:Hermes 事件与头像
   - agent: [[MiniPC]] Xvfb 隔离实例，假 `hermes` 发事件：竖排 tab 画出约定位置的头像，运行中、等待授权、完成三种角标都在；`stop` 带提问时收件箱标题是提问、不带时是 `Hermes completed`；dunst 收到 blocked 与 finished 两条桌面通知。
   - agent: [[mac]] 换装 build `20261214.031536` 后，真实的 Hermes 窗口收测试事件：面板一直是 Hermes，状态依次为运行中、等待授权、完成；头像没有加载失败的记录。
 
+commit:定时唤醒标识
+- title:
+  - ✨ feat(EPY-1272): 有定时唤醒的 Agent 会话在竖排 tab 挂渐隐钟
+- What:
+  - agent: Agent 答完、它定的唤醒还没到点时，竖排 tab 分支行挂渐隐钟，悬停详情列出每个唤醒的提示词与时间。
+- Why:
+  - human: 要是没有标识符的话，可能就会觉得它挂在这里一动不动
+- How:
+  - agent: 事件带 `scheduled_wakeups` → 更新规则同 `commit:后台 shell 列表由插件决定`；状态不受它影响，答完照样是完成
+  - agent: 总览 → 闪电左边画 `Icon::ClockFading`，8 号、与闪电同色；没有后台 shell 时单独出现
+  - agent: 渐隐钟取自 Lucide，只把描边色改成 `#FF0000` 供着色；出处与许可见 fork 的 `app/assets/bundled/svg/clock-fading.source.md`
+  - agent: Claude 报什么，见 claude-code-warp 仓库的 `mirai.md` `commit:定时唤醒上报`；agy 由 `~/.gemini/config/warp/warp-notify.py` 报
+- 取舍:
+  - agent: Codex 的 `clock.sleep` 在回合内等，状态本来就是运行中，不报。
+- Rules:
+  - human: 我感觉这个图标有点大了，相对于另外两个
+  - agent: 不用 `session_cron_count` 报定时器——它大于 0 时会话停在运行中，EPY-1230 因此停报
+- tests:
+  - agent: [[MiniPC]] 上会话相关 192 个测试全过，含新增 2 个：带唤醒的 `stop` 进完成并存下列表、`prompt_submit` 不带列表时保留；`[]` 清空。
+  - agent: `cargo check -p warp --bins --features gui` 与 `cargo check -p warp -p warp_tui --tests` 通过；clippy 只剩既有的 `pane_group` 重复 `#[allow]`。
+  - agent: [[MiniPC]] Xvfb 按两倍像素实跑，假 `claude` 发事件：只有唤醒时渐隐钟单独出现；唤醒加服务加 2 个 shell 为渐隐钟、闪电、终端图标加 2；没有唤醒不画；再发 `prompt_submit` 时渐隐钟保留；悬停列出每个唤醒；报 `[]` 后图标消失。
+
 commit:OSC 8 flag
 - title:
   - oss: enable OscHyperlinks feature flag in OSS build

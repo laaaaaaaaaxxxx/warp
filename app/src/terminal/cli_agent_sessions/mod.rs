@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use event::{CLIAgentEvent, CLIAgentEventSource, CLIAgentEventType};
-use warp_core::cli_agent_protocol::CLIAgentBackgroundShell;
+use warp_core::cli_agent_protocol::{CLIAgentBackgroundShell, CLIAgentScheduledWakeup};
 use warp_core::execution_mode::AppExecutionMode;
 use warpui::r#async::SpawnedFutureHandle;
 use warpui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
@@ -79,6 +79,8 @@ pub struct CLIAgentSessionContext {
     pub response: Option<String>,
     /// The background shells the agent last reported. Only the agent's reports change this list.
     pub background_shells: Vec<CLIAgentBackgroundShell>,
+    /// The pending wakeups the agent last reported. Only the agent's reports change this list.
+    pub scheduled_wakeups: Vec<CLIAgentScheduledWakeup>,
 }
 
 /// State of the rich input editor for composing a prompt to send to a CLI agent.
@@ -558,6 +560,9 @@ impl CLIAgentSessionsModel {
         if let Some(background_shells) = &event.payload.background_shells {
             session.session_context.background_shells = background_shells.clone();
         }
+        if let Some(scheduled_wakeups) = &event.payload.scheduled_wakeups {
+            session.session_context.scheduled_wakeups = scheduled_wakeups.clone();
+        }
 
         let event_type = &event.event;
         // Interactive clients keep ignoring this event: only an unattended run has no one to
@@ -581,6 +586,7 @@ impl CLIAgentSessionsModel {
         }
 
         if event.payload.background_shells.is_some()
+            || event.payload.scheduled_wakeups.is_some()
             || matches!(
                 event_type,
                 CLIAgentEventType::SessionStart

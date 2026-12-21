@@ -4719,16 +4719,18 @@ fn render_git_branch_text(
         .finish()
 }
 
-/// Puts the count of shells a CLI agent left running at the right end of a compact subtitle, after
-/// a lightning bolt if any of them is a service.
-fn render_with_background_shell_count(
+/// Marks what a CLI agent left pending at the right end of a compact subtitle: a fading clock if it
+/// scheduled a wakeup, a lightning bolt if any shell it left running is a service, and the count of
+/// those shells.
+fn render_with_pending_agent_work(
     subtitle: Box<dyn Element>,
     background_shells: &[CLIAgentBackgroundShell],
+    has_scheduled_wakeup: bool,
     text_color: WarpThemeFill,
     icon_color: WarpThemeFill,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
-    if background_shells.is_empty() {
+    if background_shells.is_empty() && !has_scheduled_wakeup {
         return subtitle;
     }
     let count = Flex::row()
@@ -4754,6 +4756,14 @@ fn render_with_background_shell_count(
     let mut indicators = Flex::row()
         .with_cross_axis_alignment(CrossAxisAlignment::Center)
         .with_spacing(6.);
+    if has_scheduled_wakeup {
+        indicators.add_child(
+            ConstrainedBox::new(UiIcon::ClockFading.to_warpui_icon(icon_color).finish())
+                .with_width(8.)
+                .with_height(8.)
+                .finish(),
+        );
+    }
     if background_shells.iter().any(|shell| shell.is_service) {
         indicators.add_child(
             ConstrainedBox::new(UiIcon::Lightning.to_warpui_icon(icon_color).finish())
@@ -4762,7 +4772,9 @@ fn render_with_background_shell_count(
                 .finish(),
         );
     }
-    indicators.add_child(count);
+    if !background_shells.is_empty() {
+        indicators.add_child(count);
+    }
     Flex::row()
         .with_main_axis_size(MainAxisSize::Max)
         .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
@@ -6807,9 +6819,11 @@ fn detail_sidecar_background(theme: &WarpTheme) -> ColorU {
         .into_solid()
 }
 
-/// Lists the shells a CLI agent left running: what each is for, then its command's first line.
-fn render_detail_background_shells(
-    shells: &[CLIAgentBackgroundShell],
+/// Lists one kind of work a CLI agent left pending: what each item is for, then its details in
+/// monospace.
+fn render_detail_pending_agent_work<'a>(
+    heading: &str,
+    items: impl ExactSizeIterator<Item = (Option<&'a str>, Option<&'a str>)>,
     text_colors: &DetailSidecarTextColors,
     theme: &WarpTheme,
     appearance: &Appearance,
@@ -6819,37 +6833,29 @@ fn render_detail_background_shells(
         .with_spacing(DETAIL_SIDECAR_SECTION_GAP)
         .with_child(
             Text::new_inline(
-                format!("Background shells · {}", shells.len()),
+                format!("{heading} · {}", items.len()),
                 appearance.ui_font_family(),
                 10.,
             )
             .with_color(text_colors.disabled.into())
             .finish(),
         );
-    for shell in shells {
+    for (purpose, details) in items {
         let mut entry = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Start);
-        if let Some(description) = &shell.description {
+        if let Some(purpose) = purpose {
             entry.add_child(
-                Text::new_inline(description.clone(), appearance.ui_font_family(), 12.)
+                Text::new_inline(purpose.to_owned(), appearance.ui_font_family(), 12.)
                     .with_clip(ClipConfig::ellipsis())
                     .with_color(text_colors.main.into())
                     .finish(),
             );
         }
-        if let Some(command_line) = shell
-            .command
-            .as_deref()
-            .and_then(|command| command.lines().next())
-        {
+        if let Some(details) = details {
             entry.add_child(
-                Text::new_inline(
-                    command_line.to_owned(),
-                    appearance.monospace_font_family(),
-                    10.,
-                )
-                .with_clip(ClipConfig::ellipsis())
-                .with_color(text_colors.sub.into())
-                .finish(),
+                Text::new_inline(details.to_owned(), appearance.monospace_font_family(), 10.)
+                    .with_clip(ClipConfig::ellipsis())
+                    .with_color(text_colors.sub.into())
+                    .finish(),
             );
         }
         list.add_child(entry.finish());
@@ -7091,8 +7097,36 @@ fn render_terminal_detail_section(
     if let Some(session) =
         cli_agent_session.filter(|session| !session.session_context.background_shells.is_empty())
     {
-        section.add_child(render_detail_background_shells(
-            &session.session_context.background_shells,
+        section.add_child(render_detail_pending_agent_work(
+            "Background shells",
+            session
+                .session_context
+                .background_shells
+                .iter()
+                .map(|shell| {
+                    (
+                        shell.description.as_deref(),
+                        shell
+                            .command
+                            .as_deref()
+                            .and_then(|command| command.lines().next()),
+                    )
+                }),
+            &text_colors,
+            theme,
+            appearance,
+        ));
+    }
+    if let Some(session) =
+        cli_agent_session.filter(|session| !session.session_context.scheduled_wakeups.is_empty())
+    {
+        section.add_child(render_detail_pending_agent_work(
+            "Scheduled wakeups",
+            session
+                .session_context
+                .scheduled_wakeups
+                .iter()
+                .map(|wakeup| (Some(wakeup.prompt.as_str()), Some(wakeup.schedule.as_str()))),
             &text_colors,
             theme,
             appearance,
@@ -7546,11 +7580,12 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                 app,
             );
 
-            let background_shells = CLIAgentSessionsModel::as_ref(app)
-                .session(terminal_view.id())
-                .map_or(&[][..], |session| {
-                    &session.session_context.background_shells
-                });
+            let cli_agent_session = CLIAgentSessionsModel::as_ref(app).session(terminal_view.id());
+            let background_shells = cli_agent_session.map_or(&[][..], |session| {
+                &session.session_context.background_shells
+            });
+            let has_scheduled_wakeup = cli_agent_session
+                .is_some_and(|session| !session.session_context.scheduled_wakeups.is_empty());
 
             // Subtitle based on "Additional metadata"
             let subtitle: Option<Box<dyn Element>> = match compact_subtitle {
@@ -7567,9 +7602,10 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                             .with_color(sub_text_color.into())
                             .finish()
                     };
-                    render_with_background_shell_count(
+                    render_with_pending_agent_work(
                         branch,
                         background_shells,
+                        has_scheduled_wakeup,
                         sub_text_color,
                         theme.disabled_text_color(theme.background()),
                         appearance,
