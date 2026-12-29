@@ -23,15 +23,21 @@ pub enum Token<'a> {
     DoubleQuote,
     /// \ or `
     EscapeChar(&'a str),
-    RedirectInput,
-    RedirectOutput,
+    /// Redirection operator that starts with <, e.g. `<&`
+    RedirectInput(&'a str),
+    /// Redirection operator that starts with > or &>, e.g. `>&`
+    RedirectOutput(&'a str),
 }
 
 impl Token<'_> {
     pub fn as_str(&self) -> &str {
         use Token::*;
         match self {
-            Literal(value) | Whitespace(value) | EscapeChar(value) => value,
+            Literal(value)
+            | Whitespace(value)
+            | EscapeChar(value)
+            | RedirectInput(value)
+            | RedirectOutput(value) => value,
             Pipe => "|",
             LogicalOr => "||",
             Ampersand => "&",
@@ -46,8 +52,6 @@ impl Token<'_> {
             Dollar => "$",
             SingleQuote => "'",
             DoubleQuote => "\"",
-            RedirectInput => "<",
-            RedirectOutput => ">",
         }
     }
 }
