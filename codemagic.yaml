@@ -1,0 +1,29 @@
+# guard: 步骤与 .github/workflows/build-warp-oss.yml 一致，改一处要同改另一处
+workflows:
+  build-warp-oss:
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+      vars:
+        WARP_SKIP_COMMON_SKILLS_INSTALL: "1"
+    scripts:
+      - name: Rust 工具链（版本由 rust-toolchain.toml 锁定）
+        script: |
+          command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$CM_ENV"
+      - name: LFS 与系统依赖
+        script: |
+          git lfs install --local && git lfs pull
+          rustup target add aarch64-apple-darwin
+          brew install jq protobuf pkgconf
+          xcodebuild -downloadComponent MetalToolchain || true
+      - name: cargo-bundle（必须 burtonageo 这个 fork）
+        script: |
+          cargo install cargo-bundle --git https://github.com/burtonageo/cargo-bundle --rev ae4c76e92c08774bf54ff077b1c52e3d1cd6c16d --locked
+      - name: 构建 + 打包
+        script: |
+          ./script/run --release --dont-open
+          tar -C target/release/bundle/osx -czf WarpOss.app.tar.gz WarpOss.app
+    artifacts:
+      - WarpOss.app.tar.gz

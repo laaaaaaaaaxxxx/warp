@@ -47,7 +47,7 @@ oss:dev 编译
 
 oss:release
 - How:
-  - 在 `macos-26` 上 `workflow_dispatch` 手动触发 `build-warp-oss.yml` → 出 `WarpOss.app`
+  - `workflow_dispatch` 手动触发 `build-warp-oss.yml`，`mac` 选机器：等得起用 `macos-26`（免费），等不及按 [[github_actions]] E-02 的顺序选（每月有免费额度）→ 出 `WarpOss.app`
   - 触发回 422「Actions has been disabled for this repository」→ GitHub 因用量停了 fork 的工作流，接口仍报已启用；到仓库 Actions 页点重新启用，未手动停用的工作流随之恢复
   - 排队约 15 分钟、零步骤失败，注记「not acquired by Runner」→ macOS 缺机器，构建一发起 runner-retry 仓库的 `mirai.md` 就守着原样重跑，不用手动；守满 6 小时仍没分到才要人再发
 

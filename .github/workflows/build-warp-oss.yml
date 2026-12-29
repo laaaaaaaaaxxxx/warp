@@ -2,13 +2,19 @@ name: build-warp-oss
 
 # 手动触发即可；也可以改成 push 到你的改动分支时自动构建
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: 等得起选 macos-26；等不及按列出的先后选，后四个每月有免费额度
+        type: choice
+        default: macos-26
+        options: [macos-26, avrea-macos-26-8-vcpu, rig-macos-26-small, groundbox-macos, getmac-tahoe]
   # push:
   #   branches: [ my-warp-mods ]
 
 jobs:
   build:
-    runs-on: macos-26          # Apple Silicon 原生 = aarch64-apple-darwin
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 240
     steps:
       - name: Checkout (含 LFS)
@@ -18,6 +24,11 @@ jobs:
 
       - name: Pull LFS 对象（关键：NLD 模型是 LFS 指针）
         run: git lfs install --local && git lfs pull
+
+      - name: 装 rustup（Rig 的机器没有预装）
+        run: |
+          command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Rust target（工具链版本由 rust-toolchain.toml 自动锁定）
         run: rustup target add aarch64-apple-darwin
