@@ -2,6 +2,8 @@
 
 This file provides guidance when working with code in this repository.
 
+协助时需要和上游仓库 `/Users/certainty/agentic` 协作。
+
 ## Development Commands
 
 ### Build and Run
