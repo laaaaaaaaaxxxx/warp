@@ -479,3 +479,17 @@ fn hermes_structured_events_pass_support_gate_and_are_forwarded() {
     assert_eq!(stop.agent, CLIAgent::Hermes);
     assert_eq!(stop.event, CLIAgentEventType::Stop);
 }
+
+#[test]
+fn every_named_agent_reports_status_under_its_own_name() {
+    for agent in enum_iterator::all::<CLIAgent>().filter(|agent| *agent != CLIAgent::Unknown) {
+        assert!(is_agent_supported(&agent), "{agent:?} events are dropped");
+        for name in agent.command_prefixes() {
+            let body = format!(r#"{{"v":1,"agent":"{name}","event":"stop"}}"#);
+            let event = parse_event(Some(CLI_AGENT_NOTIFICATION_SENTINEL), &body)
+                .expect("should parse stop");
+            assert_eq!(event.agent, agent, "{name} resolved to another agent");
+        }
+    }
+    assert!(!is_agent_supported(&CLIAgent::Unknown));
+}

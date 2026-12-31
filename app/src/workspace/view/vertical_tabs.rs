@@ -69,7 +69,9 @@ use crate::terminal::view::TerminalViewState;
 use crate::terminal::{CLIAgent, TerminalView};
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::combo_inner_button;
-use crate::ui_components::icon_with_status::{IconWithStatusVariant, render_icon_with_status};
+use crate::ui_components::icon_with_status::{
+    IconWithStatusVariant, render_cli_agent_avatar, render_icon_with_status,
+};
 use crate::util::bindings::keybinding_name_to_display_string;
 use crate::workspace::action::{NewSessionMenuAnchor, WorkspaceAction};
 use crate::workspace::cross_window_tab_drag::CrossWindowTabDrag;
@@ -109,6 +111,7 @@ const TAB_GROUP_MEMBER_INDENT: f32 = 12.;
 const TAB_GROUP_ICON_SIZE: f32 = 16.;
 const TAB_GROUP_CONTENT_INSET: f32 = 4.;
 const BADGE_ICON_SIZE: f32 = 12.;
+const DETAIL_BADGE_ICON_SIZE: f32 = 12.;
 const DETAIL_SIDECAR_DEFAULT_WIDTH: f32 = 320.;
 const DETAIL_SIDECAR_MIN_WIDTH: f32 = 240.;
 const DETAIL_SIDECAR_CORNER_RADIUS: f32 = 4.;
@@ -1463,37 +1466,45 @@ fn render_detail_kind_badge_icon(
         TypedPane::Terminal(terminal_pane) => {
             let terminal_view = terminal_pane.terminal_view(app);
             let terminal_view = terminal_view.as_ref(app);
-            let cli_agent_session = CLIAgentSessionsModel::as_ref(app).session(terminal_view.id());
-            if let Some(icon) = cli_agent_session.and_then(|session| session.agent.icon()) {
-                let color = cli_agent_session
-                    .and_then(|session| session.agent.brand_color())
-                    .map(WarpThemeFill::Solid)
-                    .unwrap_or_else(|| theme.accent());
-                return icon.to_warpui_icon(color).finish();
-            }
+            let cli_agent = CLIAgentSessionsModel::as_ref(app)
+                .session(terminal_view.id())
+                .map(|session| session.agent);
+            let glyph = || {
+                if let Some(icon) = cli_agent.and_then(|agent| agent.icon()) {
+                    let color = cli_agent
+                        .and_then(|agent| agent.brand_color())
+                        .map(WarpThemeFill::Solid)
+                        .unwrap_or_else(|| theme.accent());
+                    return icon.to_warpui_icon(color).finish();
+                }
 
-            let icon = if terminal_view.is_ambient_agent_session(app) {
-                WarpIcon::CloudFilled
-            } else if terminal_view
-                .selected_conversation_display_title(app)
-                .is_some()
-            {
-                // Local agent conversation: use the Warp agent logo glyph to
-                // match the icon-with-status rendering for the tab row.
-                WarpIcon::Agent
-            } else {
-                WarpIcon::Terminal
+                let icon = if terminal_view.is_ambient_agent_session(app) {
+                    WarpIcon::CloudFilled
+                } else if terminal_view
+                    .selected_conversation_display_title(app)
+                    .is_some()
+                {
+                    // Local agent conversation: use the Warp agent logo glyph to
+                    // match the icon-with-status rendering for the tab row.
+                    WarpIcon::Agent
+                } else {
+                    WarpIcon::Terminal
+                };
+                let color = match icon {
+                    WarpIcon::CloudFilled => theme.main_text_color(theme.background()),
+                    // Theme-adaptive fill: no black chip behind this glyph in the
+                    // sidecar context, so use the main text color to stay visible
+                    // on both dark and light themes.
+                    WarpIcon::Agent => theme.main_text_color(theme.background()),
+                    WarpIcon::Terminal => disabled_text,
+                    _ => sub_text,
+                };
+                icon.to_warpui_icon(color).finish()
             };
-            let color = match icon {
-                WarpIcon::CloudFilled => theme.main_text_color(theme.background()),
-                // Theme-adaptive fill: no black chip behind this glyph in the
-                // sidecar context, so use the main text color to stay visible
-                // on both dark and light themes.
-                WarpIcon::Agent => theme.main_text_color(theme.background()),
-                WarpIcon::Terminal => disabled_text,
-                _ => sub_text,
-            };
-            icon.to_warpui_icon(color).finish()
+            match cli_agent {
+                Some(agent) => render_cli_agent_avatar(agent, DETAIL_BADGE_ICON_SIZE, glyph),
+                None => glyph(),
+            }
         }
         TypedPane::Code(_) => icon_from_file_path(&props.title, appearance)
             .unwrap_or_else(|| WarpIcon::Code2.to_warpui_icon(sub_text).finish()),
@@ -5218,32 +5229,31 @@ pub(super) fn render_summary_pane_kind_icon_circle(
     if let Some(variant) = ambient_agent_variant(&kind) {
         return render_icon_with_status(variant, total_size, 0., theme, theme.background());
     }
-    let icon_size = total_size * SUMMARY_INLINE_ICON_RATIO;
-    let padding = total_size * SUMMARY_INLINE_PADDING_RATIO;
     let (icon_element, background): (Box<dyn Element>, ElementFill) = match kind {
         SummaryPaneKind::OzAgent { .. } => unreachable!("handled by ambient_agent_variant"),
         SummaryPaneKind::CLIAgent { agent, .. } => {
-            let icon_color = agent.brand_icon_color();
-            let icon_element = agent
-                .icon()
-                .map(|icon| {
-                    icon.to_warpui_icon(WarpThemeFill::Solid(icon_color))
-                        .finish()
-                })
-                .unwrap_or_else(|| {
-                    WarpIcon::Terminal
-                        .to_warpui_icon(theme.sub_text_color(theme.background()))
-                        .finish()
-                });
-            (
-                icon_element,
-                ThemeFill::Solid(
-                    agent
-                        .brand_color()
-                        .unwrap_or(ColorU::new(100, 100, 100, 255)),
+            return render_cli_agent_avatar(agent, total_size, || {
+                let icon_color = agent.brand_icon_color();
+                let icon_element = agent
+                    .icon()
+                    .map(|icon| {
+                        icon.to_warpui_icon(WarpThemeFill::Solid(icon_color))
+                            .finish()
+                    })
+                    .unwrap_or_else(|| {
+                        WarpIcon::Terminal
+                            .to_warpui_icon(theme.sub_text_color(theme.background()))
+                            .finish()
+                    });
+                let brand_color = agent
+                    .brand_color()
+                    .unwrap_or(ColorU::new(100, 100, 100, 255));
+                render_summary_circle(
+                    icon_element,
+                    ThemeFill::Solid(brand_color).into(),
+                    total_size,
                 )
-                .into(),
-            )
+            });
         }
         SummaryPaneKind::Code { title } => (
             icon_from_file_path(&title, appearance).unwrap_or_else(|| {
@@ -5272,6 +5282,16 @@ pub(super) fn render_summary_pane_kind_icon_circle(
             )
         }
     };
+    render_summary_circle(icon_element, background, total_size)
+}
+
+fn render_summary_circle(
+    icon_element: Box<dyn Element>,
+    background: ElementFill,
+    total_size: f32,
+) -> Box<dyn Element> {
+    let icon_size = total_size * SUMMARY_INLINE_ICON_RATIO;
+    let padding = total_size * SUMMARY_INLINE_PADDING_RATIO;
     Container::new(
         ConstrainedBox::new(icon_element)
             .with_width(icon_size)
@@ -6899,8 +6919,8 @@ fn render_detail_badge(
     if let Some(icon) = icon {
         content.add_child(
             ConstrainedBox::new(icon)
-                .with_width(12.)
-                .with_height(12.)
+                .with_width(DETAIL_BADGE_ICON_SIZE)
+                .with_height(DETAIL_BADGE_ICON_SIZE)
                 .finish(),
         );
     }

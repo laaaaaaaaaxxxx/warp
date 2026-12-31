@@ -3,11 +3,13 @@ use pathfinder_geometry::vector::vec2f;
 use warp_core::ui::icons::Icon as WarpIcon;
 use warp_core::ui::theme::color::internal_colors;
 use warp_core::ui::theme::{ColorScheme, Fill as WarpThemeFill, Fill as ThemeFill, WarpTheme};
-use warpui::assets::asset_cache::AssetSource;
+use warpui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
 use warpui::elements::{
     CacheOption, ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, Image,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack,
 };
+use warpui::image_cache::ImageType;
+use warpui::{AppContext, SingletonEntity};
 
 use crate::ai::agent::conversation::{ConversationStatus, StatusColorStyle};
 use crate::terminal::CLIAgent;
@@ -244,28 +246,7 @@ pub(crate) fn render_icon_with_status_with_badge_style(
                     .unwrap_or_else(|| WarpIcon::Terminal.to_warpui_icon(sub_text).finish());
                 render_circle(icon_element, ThemeFill::Solid(brand_color), total_size)
             };
-            let circle = match agent.avatar_path() {
-                Some(path) => {
-                    let diameter = circle_size(total_size);
-                    let source = AssetSource::LocalFile {
-                        path,
-                        content_version: None,
-                    };
-                    ConstrainedBox::new(
-                        Image::new(source, CacheOption::BySize)
-                            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
-                                diameter / 2.,
-                            )))
-                            .before_load(brand_circle())
-                            .on_load_failure(brand_circle())
-                            .finish(),
-                    )
-                    .with_width(diameter)
-                    .with_height(diameter)
-                    .finish()
-                }
-                None => brand_circle(),
-            };
+            let circle = render_cli_agent_avatar(agent, circle_size(total_size), brand_circle);
             attach_status_overlay(
                 circle,
                 status.as_ref(),
@@ -292,6 +273,45 @@ pub(crate) fn render_icon_with_status_with_badge_style(
             status_container_background,
         ),
     }
+}
+
+fn avatar_source(agent: CLIAgent) -> Option<AssetSource> {
+    let path = agent.avatar_path()?;
+    Some(AssetSource::LocalFile {
+        path,
+        content_version: None,
+    })
+}
+
+/// Whether `agent` has a user-supplied avatar file. Stays `true` while the file is still loading.
+pub(crate) fn has_avatar(agent: CLIAgent, app: &AppContext) -> bool {
+    avatar_source(agent).is_some_and(|source| {
+        !matches!(
+            AssetCache::as_ref(app).load_asset::<ImageType>(source),
+            AssetState::FailedToLoad(_)
+        )
+    })
+}
+
+/// Draws `agent`'s user-supplied avatar as a circle of `diameter`, or `fallback` when there is no
+/// file to draw.
+pub(crate) fn render_cli_agent_avatar(
+    agent: CLIAgent,
+    diameter: f32,
+    fallback: impl Fn() -> Box<dyn Element>,
+) -> Box<dyn Element> {
+    let element = match avatar_source(agent) {
+        Some(source) => Image::new(source, CacheOption::BySize)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(diameter / 2.)))
+            .before_load(fallback())
+            .on_load_failure(fallback())
+            .finish(),
+        None => fallback(),
+    };
+    ConstrainedBox::new(element)
+        .with_width(diameter)
+        .with_height(diameter)
+        .finish()
 }
 
 fn warp_agent_circle_colors(theme: &WarpTheme, is_ambient: bool) -> (WarpThemeFill, WarpThemeFill) {

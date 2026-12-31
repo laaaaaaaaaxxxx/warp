@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ai::skills::SkillProvider;
@@ -279,6 +279,21 @@ fn test_detect_known_agents() {
                 ("omp", CLIAgent::OhMyPi),
                 ("grok", CLIAgent::Grok),
                 ("muse", CLIAgent::Muse),
+                ("devin", CLIAgent::Devin),
+                ("mcode", CLIAgent::MiniMax),
+                ("openclaw tui", CLIAgent::OpenClaw),
+                ("openclaw chat --message hi", CLIAgent::OpenClaw),
+                ("qwen", CLIAgent::Qwen),
+                ("kimi", CLIAgent::Kimi),
+                ("codebuddy", CLIAgent::CodeBuddy),
+                ("cbc", CLIAgent::CodeBuddy),
+                ("kilo", CLIAgent::Kilo),
+                ("cline", CLIAgent::Cline),
+                ("letta", CLIAgent::Letta),
+                ("aider --model x", CLIAgent::Aider),
+                ("dsh tui", CLIAgent::DeepSeek),
+                ("dsh dsh-tui", CLIAgent::DeepSeek),
+                ("dsh-tui", CLIAgent::DeepSeek),
                 ("warp", CLIAgent::WarpTui),
                 ("warp-dev", CLIAgent::WarpTui),
                 ("./script/run-tui", CLIAgent::WarpTui),
@@ -310,6 +325,29 @@ fn test_detect_with_arguments() {
                 Some(CLIAgent::Muse),
             );
             assert_eq!(CLIAgent::detect("npx muse", None, None, ctx), None);
+        });
+    });
+}
+
+#[test]
+fn test_detect_does_not_match_launches_without_a_prompt() {
+    App::test((), |mut app| async move {
+        app.update(|ctx| {
+            for command in [
+                "openclaw",
+                "openclaw gateway",
+                "openclaw status --json",
+                "dsh",
+                "dsh web",
+            ] {
+                for escape_char in [None, Some(EscapeChar::Backslash)] {
+                    assert_eq!(
+                        CLIAgent::detect(command, escape_char, None, ctx),
+                        None,
+                        "unexpected session for {command:?} with {escape_char:?}",
+                    );
+                }
+            }
         });
     });
 }
@@ -695,6 +733,17 @@ fn test_serialized_name_round_trips_known_agents() {
             agent,
             "round-trip failed for {agent:?} with serialized name {name:?}",
         );
+    }
+}
+
+#[test]
+fn test_every_named_agent_reads_its_own_avatar_file() {
+    let mut paths = HashSet::new();
+    for agent in enum_iterator::all::<CLIAgent>().filter(|agent| *agent != CLIAgent::Unknown) {
+        let path = agent
+            .avatar_path()
+            .expect("named agents have an avatar path");
+        assert!(paths.insert(path), "{agent:?} shares its avatar file");
     }
 }
 

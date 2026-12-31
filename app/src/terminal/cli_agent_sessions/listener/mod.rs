@@ -63,19 +63,30 @@ fn create_handler(agent: &CLIAgent) -> Option<Box<dyn CLIAgentSessionHandler>> {
         | CLIAgent::OhMyPi
         | CLIAgent::Muse
         | CLIAgent::Hermes
+        | CLIAgent::Kiro
+        | CLIAgent::Amp
+        | CLIAgent::Copilot
+        | CLIAgent::CursorCli
+        | CLIAgent::Goose
+        | CLIAgent::Vibe
+        | CLIAgent::Devin
+        | CLIAgent::MiniMax
+        | CLIAgent::OpenClaw
+        | CLIAgent::Qwen
+        | CLIAgent::Kimi
+        | CLIAgent::CodeBuddy
+        | CLIAgent::Kilo
+        | CLIAgent::Cline
+        | CLIAgent::Letta
+        | CLIAgent::Aider
+        | CLIAgent::DeepSeek
         | CLIAgent::WarpTui
         | CLIAgent::Runtime
         | CLIAgent::Antigravity => Some(Box::new(DefaultSessionListener)),
         CLIAgent::Codex | CLIAgent::CodexBridge | CLIAgent::Grok => {
             Some(Box::new(Osc9FallbackSessionHandler { agent: *agent }))
         }
-        CLIAgent::Kiro
-        | CLIAgent::Amp
-        | CLIAgent::Copilot
-        | CLIAgent::CursorCli
-        | CLIAgent::Goose
-        | CLIAgent::Vibe
-        | CLIAgent::Unknown => None,
+        CLIAgent::Unknown => None,
     }
 }
 

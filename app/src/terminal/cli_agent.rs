@@ -189,6 +189,17 @@ pub enum CLIAgent {
     Grok,
     Kiro,
     Muse,
+    Devin,
+    MiniMax,
+    OpenClaw,
+    Qwen,
+    Kimi,
+    CodeBuddy,
+    Kilo,
+    Cline,
+    Letta,
+    Aider,
+    DeepSeek,
     /// Warp's own headless TUI.
     WarpTui,
     /// A long-running tool (make, just, ...) that reports its own run state over OSC 777.
@@ -221,6 +232,17 @@ impl CLIAgent {
             CLIAgent::Grok => "Grok",
             CLIAgent::Kiro => "Kiro",
             CLIAgent::Muse => "Muse",
+            CLIAgent::Devin => "Devin",
+            CLIAgent::MiniMax => "MiniMax",
+            CLIAgent::OpenClaw => "OpenClaw",
+            CLIAgent::Qwen => "Qwen",
+            CLIAgent::Kimi => "Kimi",
+            CLIAgent::CodeBuddy => "CodeBuddy",
+            CLIAgent::Kilo => "Kilo",
+            CLIAgent::Cline => "Cline",
+            CLIAgent::Letta => "Letta",
+            CLIAgent::Aider => "Aider",
+            CLIAgent::DeepSeek => "DeepSeek",
             CLIAgent::WarpTui => "WarpTui",
             CLIAgent::Runtime => "Runtime",
             CLIAgent::Unknown => "Unknown",
@@ -258,6 +280,17 @@ impl CLIAgent {
             CLIAgent::Grok => &["grok"],
             CLIAgent::Kiro => &["kiro-cli", "kiro"],
             CLIAgent::Muse => &["muse"],
+            CLIAgent::Devin => &["devin"],
+            CLIAgent::MiniMax => &["mcode"],
+            CLIAgent::OpenClaw => &["openclaw"],
+            CLIAgent::Qwen => &["qwen"],
+            CLIAgent::Kimi => &["kimi"],
+            CLIAgent::CodeBuddy => &["codebuddy", "codebuddy-code", "cbc"],
+            CLIAgent::Kilo => &["kilo", "kilocode"],
+            CLIAgent::Cline => &["cline"],
+            CLIAgent::Letta => &["letta"],
+            CLIAgent::Aider => &["aider"],
+            CLIAgent::DeepSeek => &["dsh", "dsh-tui"],
             CLIAgent::Runtime => &["runtime"],
             CLIAgent::Unknown => &[],
         }
@@ -319,13 +352,24 @@ impl CLIAgent {
             CLIAgent::Grok => "Grok Build",
             CLIAgent::Kiro => "Kiro CLI",
             CLIAgent::Muse => "Muse Code",
+            CLIAgent::Devin => "Devin",
+            CLIAgent::MiniMax => "MiniMax Code",
+            CLIAgent::OpenClaw => "OpenClaw",
+            CLIAgent::Qwen => "Qwen Code",
+            CLIAgent::Kimi => "Kimi Code",
+            CLIAgent::CodeBuddy => "CodeBuddy Code",
+            CLIAgent::Kilo => "Kilo",
+            CLIAgent::Cline => "Cline",
+            CLIAgent::Letta => "Letta Code",
+            CLIAgent::Aider => "Aider",
+            CLIAgent::DeepSeek => "DeepSeek Harness",
             CLIAgent::WarpTui => "Warp TUI",
             CLIAgent::Runtime => "Runtime",
             CLIAgent::Unknown => "CLI Agent",
         }
     }
 
-    /// Returns the Icon for this CLI agent, or `None` for unknown/custom agents.
+    /// Returns the bundled icon for this CLI agent, or `None` when Warp ships none.
     pub fn icon(&self) -> Option<Icon> {
         match self {
             CLIAgent::Claude => Some(Icon::ClaudeLogo),
@@ -351,6 +395,17 @@ impl CLIAgent {
             CLIAgent::Grok => Some(Icon::GrokLogo),
             CLIAgent::Kiro => Some(Icon::KiroLogo),
             CLIAgent::Muse => Some(Icon::MuseLogo),
+            CLIAgent::Devin
+            | CLIAgent::MiniMax
+            | CLIAgent::OpenClaw
+            | CLIAgent::Qwen
+            | CLIAgent::Kimi
+            | CLIAgent::CodeBuddy
+            | CLIAgent::Kilo
+            | CLIAgent::Cline
+            | CLIAgent::Letta
+            | CLIAgent::Aider
+            | CLIAgent::DeepSeek => None,
             CLIAgent::WarpTui => Some(Icon::Warp),
             CLIAgent::Runtime => Some(Icon::RuntimeLogo),
             CLIAgent::Unknown => None,
@@ -398,12 +453,23 @@ impl CLIAgent {
             CLIAgent::Vibe => &[SkillProvider::Agents],
             CLIAgent::Antigravity => &[],
             CLIAgent::Grok => &[SkillProvider::Agents],
-            CLIAgent::Kiro => &[],
+            CLIAgent::Kiro => &[SkillProvider::Kiro],
             CLIAgent::Muse => &[
                 SkillProvider::Agents,
                 SkillProvider::Claude,
                 SkillProvider::Codex,
             ],
+            CLIAgent::Devin
+            | CLIAgent::MiniMax
+            | CLIAgent::OpenClaw
+            | CLIAgent::Qwen
+            | CLIAgent::Kimi
+            | CLIAgent::Kilo
+            | CLIAgent::Cline
+            | CLIAgent::Letta
+            | CLIAgent::CodeBuddy
+            | CLIAgent::DeepSeek => &[SkillProvider::Agents],
+            CLIAgent::Aider => &[],
             CLIAgent::WarpTui => &[],
             CLIAgent::Runtime => &[],
             CLIAgent::Unknown => &[],
@@ -445,7 +511,7 @@ impl CLIAgent {
         !matches!(self, CLIAgent::WarpTui | CLIAgent::Runtime)
     }
 
-    /// Returns the brand color for this CLI agent, or `None` for unknown/custom agents.
+    /// Returns the brand color for this CLI agent, or `None` when Warp defines none.
     pub fn brand_color(&self) -> Option<ColorU> {
         match self {
             CLIAgent::Claude => Some(CLAUDE_ORANGE),
@@ -468,6 +534,17 @@ impl CLIAgent {
             CLIAgent::Grok => Some(GROK_COLOR),
             CLIAgent::Kiro => Some(KIRO_PURPLE),
             CLIAgent::Muse => Some(MUSE_COLOR),
+            CLIAgent::Devin
+            | CLIAgent::MiniMax
+            | CLIAgent::OpenClaw
+            | CLIAgent::Qwen
+            | CLIAgent::Kimi
+            | CLIAgent::CodeBuddy
+            | CLIAgent::Kilo
+            | CLIAgent::Cline
+            | CLIAgent::Letta
+            | CLIAgent::Aider
+            | CLIAgent::DeepSeek => None,
             CLIAgent::WarpTui => Some(ColorU::black()),
             CLIAgent::Runtime => Some(RUNTIME_COLOR),
             CLIAgent::Unknown => None,
@@ -518,28 +595,34 @@ impl CLIAgent {
         if !self.command_prefixes().contains(&basename) {
             return false;
         }
-        let non_session_subcommands: &[&str] = match self {
-            CLIAgent::Claude => &["auth"],
-            CLIAgent::Codex => &["login", "logout"],
+        let opens_session: fn(Option<&str>) -> bool = match self {
+            CLIAgent::Claude => |subcommand| subcommand != Some("auth"),
+            CLIAgent::Codex => |subcommand| !matches!(subcommand, Some("login" | "logout")),
             // The ACP bridge uses this executable but receives prompts over a socket, not its PTY.
-            CLIAgent::WarpTui => &["acp-bridge"],
+            CLIAgent::WarpTui => |subcommand| subcommand != Some("acp-bridge"),
+            // Every other OpenClaw subcommand administers its gateway and never opens a prompt.
+            CLIAgent::OpenClaw => {
+                |subcommand| matches!(subcommand, Some("tui" | "chat" | "terminal"))
+            }
+            // `dsh <profile>` opens a prompt only for terminal profiles, which are community plugins
+            // under these two names; the shipped ones serve a browser or a pipe.
+            CLIAgent::DeepSeek if basename == "dsh" => {
+                |subcommand| matches!(subcommand, Some("tui" | "dsh-tui"))
+            }
             _ => return true,
         };
-        let is_non_session_command = match escape_char {
-            Some(esc) => all_parsed_commands(command, esc)
-                .next()
-                .is_some_and(|command| {
-                    command
-                        .parts
-                        .get(1)
-                        .is_some_and(|part| non_session_subcommands.contains(&part.item.as_str()))
-                }),
-            None => command
-                .split_whitespace()
-                .nth(1)
-                .is_some_and(|part| non_session_subcommands.contains(&part)),
-        };
-        !is_non_session_command
+        match escape_char {
+            Some(esc) => {
+                let parsed = all_parsed_commands(command, esc).next();
+                opens_session(
+                    parsed
+                        .as_ref()
+                        .and_then(|command| command.parts.get(1))
+                        .map(|part| part.item.as_str()),
+                )
+            }
+            None => opens_session(command.split_whitespace().nth(1)),
+        }
     }
 
     /// Detects the CLI agent from a command string.

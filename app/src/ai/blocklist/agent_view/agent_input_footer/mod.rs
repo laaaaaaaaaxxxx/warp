@@ -110,6 +110,7 @@ use crate::terminal::view::ambient_agent::{
 use crate::terminal::view::init::{ATTACH_FILE_KEYBINDING, OPEN_CLI_AGENT_RICH_INPUT_KEYBINDING};
 use crate::terminal::view::{CloudRoutingIndicator, TerminalAction, resolve_ai_query_routing};
 use crate::terminal::{CLIAgent, TerminalModel};
+use crate::ui_components::icon_with_status::{has_avatar, render_cli_agent_avatar};
 use crate::view_components::DismissibleToast;
 #[cfg(not(target_family = "wasm"))]
 use crate::view_components::ToastLink;
@@ -1716,21 +1717,22 @@ impl AgentInputFooter {
 
         // CLI agent brand icon is always rendered (not configurable).
         if let Some(agent) = self.cli_agent(app)
-            && let Some(icon) = agent.icon()
+            && (agent.icon().is_some() || has_avatar(agent, app))
         {
-            let icon_color = agent
-                .brand_color()
-                .map(|c| c.on_background(background_color, MinimumAllowedContrast::NonText))
-                .unwrap_or_else(|| appearance.theme().foreground().into_solid());
+            let brand_icon = || match agent.icon() {
+                Some(icon) => {
+                    let icon_color = agent
+                        .brand_color()
+                        .map(|c| c.on_background(background_color, MinimumAllowedContrast::NonText))
+                        .unwrap_or_else(|| appearance.theme().foreground().into_solid());
+                    icon.to_warpui_icon(Fill::Solid(icon_color)).finish()
+                }
+                None => Empty::new().finish(),
+            };
             left_buttons.add_child(
-                Container::new(
-                    ConstrainedBox::new(icon.to_warpui_icon(Fill::Solid(icon_color)).finish())
-                        .with_width(cli_icon_size)
-                        .with_height(cli_icon_size)
-                        .finish(),
-                )
-                .with_padding_right(8.)
-                .finish(),
+                Container::new(render_cli_agent_avatar(agent, cli_icon_size, brand_icon))
+                    .with_padding_right(8.)
+                    .finish(),
             );
         }
 

@@ -471,6 +471,18 @@ fn test_rich_input_submit_strategy_for_hermes_uses_bracketed_paste() {
     );
 }
 
+/// Aider submits every raw newline as its own message, and Kimi leaves raw multi-line text sitting
+/// in its input box.
+#[test]
+fn test_rich_input_submit_strategy_for_aider_and_kimi_uses_bracketed_paste() {
+    for agent in [CLIAgent::Aider, CLIAgent::Kimi] {
+        assert_eq!(
+            rich_input_submit_strategy(agent),
+            RichInputSubmitStrategy::BracketedPaste
+        );
+    }
+}
+
 #[test]
 fn insert_cli_agent_voice_text_hermes_multiline_uses_bracketed_paste_without_submitting() {
     App::test((), |mut app| async move {

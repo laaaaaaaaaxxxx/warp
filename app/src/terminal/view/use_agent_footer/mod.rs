@@ -131,12 +131,24 @@ fn rich_input_submit_strategy(agent: CLIAgent) -> RichInputSubmitStrategy {
         | CLIAgent::Auggie
         | CLIAgent::Grok
         | CLIAgent::CursorCli
-        | CLIAgent::Antigravity => RichInputSubmitStrategy::DelayedEnter,
-        CLIAgent::Hermes | CLIAgent::Muse => RichInputSubmitStrategy::BracketedPaste,
+        | CLIAgent::Antigravity
+        | CLIAgent::Kiro
+        | CLIAgent::Devin
+        | CLIAgent::MiniMax => RichInputSubmitStrategy::DelayedEnter,
+        CLIAgent::Hermes
+        | CLIAgent::Muse
+        | CLIAgent::OpenClaw
+        | CLIAgent::Qwen
+        | CLIAgent::Kimi
+        | CLIAgent::CodeBuddy
+        | CLIAgent::Kilo
+        | CLIAgent::Cline
+        | CLIAgent::Letta
+        | CLIAgent::Aider
+        | CLIAgent::DeepSeek => RichInputSubmitStrategy::BracketedPaste,
         CLIAgent::Amp
         | CLIAgent::Droid
         | CLIAgent::Pi
-        | CLIAgent::Kiro
         | CLIAgent::Goose
         | CLIAgent::Vibe
         | CLIAgent::WarpTui

@@ -291,6 +291,17 @@ pub(crate) fn plugin_manager_for_with_shell(
         | CLIAgent::Gemini
         | CLIAgent::Grok
         | CLIAgent::Muse
+        | CLIAgent::Devin
+        | CLIAgent::MiniMax
+        | CLIAgent::OpenClaw
+        | CLIAgent::Qwen
+        | CLIAgent::Kimi
+        | CLIAgent::CodeBuddy
+        | CLIAgent::Kilo
+        | CLIAgent::Cline
+        | CLIAgent::Letta
+        | CLIAgent::Aider
+        | CLIAgent::DeepSeek
         | CLIAgent::Amp
         | CLIAgent::Droid
         | CLIAgent::Copilot
