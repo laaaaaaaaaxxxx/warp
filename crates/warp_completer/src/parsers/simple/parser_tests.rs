@@ -6,7 +6,7 @@ use super::super::lexer::Lexer;
 use super::super::{Command, Part};
 use super::*;
 use crate::parsers::simple::{
-    all_parsed_commands, command_without_leading_env_vars, decompose_command, top_level_command,
+    command_without_leading_env_vars, decompose_command, top_level_command,
 };
 
 #[test]
@@ -228,32 +228,4 @@ fn test_top_level_command() {
             expected_output.map(ToString::to_string)
         );
     }
-}
-
-#[test]
-fn test_redirection_operators_do_not_split_commands() {
-    let test_data = vec![
-        ("zshz 2>&1 whale", vec!["zshz"]),
-        ("echo foo >&2", vec!["echo"]),
-        ("cat <&3", vec!["cat"]),
-        ("make &>log && ls", vec!["make", "ls"]),
-        ("make &>>log", vec!["make"]),
-        ("sleep 9 2>&1 & ls", vec!["sleep", "ls"]),
-        ("sleep 9 & ls", vec!["sleep", "ls"]),
-    ];
-
-    for (input, expected_commands) in test_data {
-        let commands: Vec<_> = all_parsed_commands(input, EscapeChar::Backslash)
-            .map(|command| command.parts[0].item.clone())
-            .collect();
-        assert_eq!(commands, expected_commands, "{input}");
-    }
-}
-
-#[test]
-fn test_quoted_redirection_operators_are_literal() {
-    let command = all_parsed_commands(r#"echo "a >& b &>> c""#, EscapeChar::Backslash)
-        .next()
-        .unwrap();
-    assert_eq!(command.parts[1].item, "a >& b &>> c");
 }

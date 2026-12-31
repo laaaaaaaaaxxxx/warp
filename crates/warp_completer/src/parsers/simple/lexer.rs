@@ -73,15 +73,6 @@ impl<'a> Lexer<'a> {
         Some((span, chr))
     }
 
-    /// The `&` in `>&` belongs to the operator; on its own it would read as a command separator.
-    fn redirection_operator(&mut self, mut span: Span) -> Span {
-        while let Some((next, '<' | '>' | '&')) = self.peek() {
-            span = span.until(next);
-            self.step();
-        }
-        span
-    }
-
     /// Classify the next character as either a token, escaped token, or raw value.
     ///
     /// Note that some tokens will consume multiple characters.
@@ -101,19 +92,14 @@ impl<'a> Lexer<'a> {
                     Token::Pipe.spanned(span).into()
                 }
             }
-            '&' => match self.peek() {
-                Some((next, '&')) => {
+            '&' => {
+                if let Some((next, '&')) = self.peek() {
                     self.next();
                     Token::LogicalAnd.spanned(span.until(next)).into()
+                } else {
+                    Token::Ampersand.spanned(span).into()
                 }
-                Some((_, '>')) => {
-                    let span = self.redirection_operator(span);
-                    Token::RedirectOutput(span.slice(self.source))
-                        .spanned(span)
-                        .into()
-                }
-                _ => Token::Ampersand.spanned(span).into(),
-            },
+            }
             ';' => Token::Semicolon.spanned(span).into(),
             '\n' => Token::Newline.spanned(span).into(),
             '(' => Token::OpenParen.spanned(span).into(),
@@ -123,18 +109,8 @@ impl<'a> Lexer<'a> {
             '$' => Token::Dollar.spanned(span).into(),
             '\'' if !self.parse_quotes_as_literals => Token::SingleQuote.spanned(span).into(),
             '"' if !self.parse_quotes_as_literals => Token::DoubleQuote.spanned(span).into(),
-            '<' => {
-                let span = self.redirection_operator(span);
-                Token::RedirectInput(span.slice(self.source))
-                    .spanned(span)
-                    .into()
-            }
-            '>' => {
-                let span = self.redirection_operator(span);
-                Token::RedirectOutput(span.slice(self.source))
-                    .spanned(span)
-                    .into()
-            }
+            '<' => Token::RedirectInput.spanned(span).into(),
+            '>' => Token::RedirectOutput.spanned(span).into(),
             '\\' | '`' if self.escape_char.is_char(chr) => {
                 // Consume the following character as a token by itself
                 // Note: Since the internal Lexer uses spans relative to its slice, so we need

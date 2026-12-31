@@ -88,7 +88,7 @@ where
                     // TODO: Add an error for an unexpected character
                     self.tokens.next();
                 }
-                Some(Token::RedirectInput(_) | Token::RedirectOutput(_)) => {
+                Some(Token::RedirectInput | Token::RedirectOutput) => {
                     self.contains_redirection = true;
                     self.tokens.next();
                 }
@@ -119,7 +119,7 @@ where
 
             match self.tokens.peek() {
                 None => break,
-                Some(Token::RedirectInput(_) | Token::RedirectOutput(_)) => {
+                Some(Token::RedirectInput | Token::RedirectOutput) => {
                     self.contains_redirection = true;
                     self.tokens.next();
                 }
@@ -143,7 +143,7 @@ where
             match self.tokens.peek() {
                 None => break,
                 Some(Token::Whitespace(_)) => break,
-                Some(Token::RedirectInput(_) | Token::RedirectOutput(_)) => {
+                Some(Token::RedirectInput | Token::RedirectOutput) => {
                     self.contains_redirection = true;
                     self.tokens.next();
                 }
